@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrador maestro autorizado con Google Auth.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "GlobalAdConfig": {
+      "title": "GlobalAdConfig",
+      "description": "Configuracion global de publicidad del splash y banner principal.",
+      "type": "object",
+      "properties": {
+        "activo": { "type": "boolean" },
+        "splashImagen": { "type": "string", "maxLength": 250000 },
+        "splashTexto": { "type": "string", "maxLength": 160 },
+        "splashUrl": { "type": "string", "maxLength": 500 },
+        "bannerImagen": { "type": "string", "maxLength": 250000 },
+        "bannerTitulo": { "type": "string", "maxLength": 120 },
+        "bannerSubtitulo": { "type": "string", "maxLength": 200 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activo", "splashImagen", "splashTexto", "splashUrl", "bannerImagen", "bannerTitulo", "bannerSubtitulo", "bannerUrl", "updatedAt"]
+    },
+    "Colegio": {
+      "title": "Colegio",
+      "description": "Perfil publico de un colegio en la red.",
+      "type": "object",
+      "properties": {
+        "nombre": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ciudad": { "type": "string", "maxLength": 80 },
+        "escudo": { "type": "string", "maxLength": 180000 },
+        "cursos": { "type": "array" },
+        "activo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nombre", "ciudad", "escudo", "cursos", "activo", "createdAt", "updatedAt"]
+    },
+    "ColegioPines": {
+      "title": "ColegioPines",
+      "description": "Hashes SHA-256 de los PIN de 5 digitos del personal por colegio.",
+      "type": "object",
+      "properties": {
+        "pinDireccionHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "pinJuntaHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "pinProfesoresHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "pinDireccionHint": { "type": "string", "maxLength": 10 },
+        "pinJuntaHint": { "type": "string", "maxLength": 10 },
+        "pinProfesoresHint": { "type": "string", "maxLength": 10 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pinDireccionHash", "pinJuntaHash", "pinProfesoresHash", "updatedAt"]
+    },
+    "Comunicado": {
+      "title": "Comunicado",
+      "description": "Metadatos ligeros de un comunicado oficial con vigencia de 7 dias.",
+      "type": "object",
+      "properties": {
+        "colegioId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titulo": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "emisor": { "type": "string", "enum": ["direccion", "junta"] },
+        "imagenCount": { "type": "number" },
+        "fechaCreacion": { "type": "string", "format": "date-time" },
+        "fechaExpiracion": { "type": "string", "format": "date-time" }
+      },
+      "required": ["colegioId", "titulo", "emisor", "imagenCount", "fechaCreacion", "fechaExpiracion"]
+    },
+    "ComunicadoImagen": {
+      "title": "ComunicadoImagen",
+      "description": "Imagen JPEG comprimida en Base64 almacenada en subcoleccion bajo demanda.",
+      "type": "object",
+      "properties": {
+        "colegioId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "comunicadoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orden": { "type": "number" },
+        "imagenBase64": { "type": "string", "maxLength": 750000 },
+        "fechaExpiracion": { "type": "string", "format": "date-time" }
+      },
+      "required": ["colegioId", "comunicadoId", "orden", "imagenBase64", "fechaExpiracion"]
+    },
+    "Licencia": {
+      "title": "Licencia",
+      "description": "Solicitud de licencia enviada sin friccion por un padre de familia.",
+      "type": "object",
+      "properties": {
+        "colegioId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "estudiante": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "curso": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "motivo": { "type": "string", "enum": ["Salud", "Viaje", "Asunto Familiar"] },
+        "dias": { "type": "string", "enum": ["1", "2", "3+"] },
+        "celular": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "fechaCreacion": { "type": "string", "format": "date-time" }
+      },
+      "required": ["colegioId", "estudiante", "curso", "motivo", "dias", "celular", "fechaCreacion"]
+    },
+    "Asistencia": {
+      "title": "Asistencia",
+      "description": "Registro de asistencia de padres/tutores capturado mediante QR estatico.",
+      "type": "object",
+      "properties": {
+        "colegioId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutor": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "estudiante": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "curso": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fechaCreacion": { "type": "string", "format": "date-time" }
+      },
+      "required": ["colegioId", "tutor", "estudiante", "curso", "fechaCreacion"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Lista de administradores maestros autorizados."
+    },
+    "/configuracion_global/publicidad": {
+      "schema": { "$ref": "#/entities/GlobalAdConfig" },
+      "description": "Publicidad global del splash screen y banner del muro."
+    },
+    "/colegios/{colegioId}": {
+      "schema": { "$ref": "#/entities/Colegio" },
+      "description": "Catalogo publico de colegios."
+    },
+    "/colegios/{colegioId}/seguridad/pines": {
+      "schema": { "$ref": "#/entities/ColegioPines" },
+      "description": "Hashes de PIN de acceso por rol para cada colegio."
+    },
+    "/colegios/{colegioId}/comunicados/{comunicadoId}": {
+      "schema": { "$ref": "#/entities/Comunicado" },
+      "description": "Comunicados vigentes con expiracion a 7 dias."
+    },
+    "/colegios/{colegioId}/comunicados/{comunicadoId}/comunicados_imagenes/{imagenId}": {
+      "schema": { "$ref": "#/entities/ComunicadoImagen" },
+      "description": "Imagenes comprimidas bajo demanda de cada comunicado."
+    },
+    "/colegios/{colegioId}/licencias/{licenciaId}": {
+      "schema": { "$ref": "#/entities/Licencia" },
+      "description": "Licencias enviadas por los padres de familia."
+    },
+    "/colegios/{colegioId}/asistencias/{asistenciaId}": {
+      "schema": { "$ref": "#/entities/Asistencia" },
+      "description": "Asistencias registradas mediante escaneo QR."
+    }
+  }
+}

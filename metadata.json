@@ -1,0 +1,6 @@
+{
+  "name": "Agenda Escolar Digital",
+  "description": "Comunicados oficiales, solicitudes de licencia y control de asistencia QR para colegios.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

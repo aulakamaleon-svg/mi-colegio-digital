@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'aulakamaleon@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function schoolExists(colegioId) {
+      return exists(/databases/$(database)/documents/colegios/$(colegioId));
+    }
+
+    // Validation blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdConfig(data) {
+      return data.keys().hasAll([
+          'activo', 'splashImagen', 'splashTexto', 'splashUrl',
+          'bannerImagen', 'bannerTitulo', 'bannerSubtitulo', 'bannerUrl', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'activo', 'splashImagen', 'splashTexto', 'splashUrl',
+          'bannerImagen', 'bannerTitulo', 'bannerSubtitulo', 'bannerUrl', 'updatedAt'
+        ]) &&
+        data.activo is bool &&
+        data.splashImagen is string && data.splashImagen.size() <= 250000 &&
+        data.splashTexto is string && data.splashTexto.size() <= 160 &&
+        data.splashUrl is string && data.splashUrl.size() <= 500 &&
+        data.bannerImagen is string && data.bannerImagen.size() <= 250000 &&
+        data.bannerTitulo is string && data.bannerTitulo.size() <= 120 &&
+        data.bannerSubtitulo is string && data.bannerSubtitulo.size() <= 200 &&
+        data.bannerUrl is string && data.bannerUrl.size() <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidColegio(data) {
+      return data.keys().hasAll(['nombre', 'ciudad', 'escudo', 'cursos', 'activo', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['nombre', 'ciudad', 'escudo', 'cursos', 'activo', 'createdAt', 'updatedAt']) &&
+        data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 120 &&
+        data.ciudad is string && data.ciudad.size() <= 80 &&
+        data.escudo is string && data.escudo.size() <= 180000 &&
+        data.cursos is list && data.cursos.size() <= 40 &&
+        (data.cursos.size() == 0 || data.cursos[0] is string) &&
+        data.activo is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidColegioPines(data) {
+      return data.keys().hasAll(['pinDireccionHash', 'pinJuntaHash', 'pinProfesoresHash', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'pinDireccionHash', 'pinJuntaHash', 'pinProfesoresHash',
+          'pinDireccionHint', 'pinJuntaHint', 'pinProfesoresHint', 'updatedAt'
+        ]) &&
+        data.pinDireccionHash is string && data.pinDireccionHash.size() == 64 &&
+        data.pinJuntaHash is string && data.pinJuntaHash.size() == 64 &&
+        data.pinProfesoresHash is string && data.pinProfesoresHash.size() == 64 &&
+        (!('pinDireccionHint' in data) || (data.pinDireccionHint is string && data.pinDireccionHint.size() <= 10)) &&
+        (!('pinJuntaHint' in data) || (data.pinJuntaHint is string && data.pinJuntaHint.size() <= 10)) &&
+        (!('pinProfesoresHint' in data) || (data.pinProfesoresHint is string && data.pinProfesoresHint.size() <= 10)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComunicado(data, colegioId) {
+      return data.keys().hasAll(['colegioId', 'titulo', 'emisor', 'imagenCount', 'fechaCreacion', 'fechaExpiracion']) &&
+        data.keys().hasOnly(['colegioId', 'titulo', 'emisor', 'imagenCount', 'fechaCreacion', 'fechaExpiracion']) &&
+        data.colegioId == colegioId &&
+        isValidId(data.colegioId) &&
+        data.titulo is string && data.titulo.size() >= 2 && data.titulo.size() <= 140 &&
+        data.emisor in ['direccion', 'junta'] &&
+        data.imagenCount is int && data.imagenCount >= 1 && data.imagenCount <= 2 &&
+        data.fechaCreacion is timestamp &&
+        data.fechaExpiracion is timestamp;
+    }
+
+    function isValidComunicadoImagen(data, colegioId, comunicadoId) {
+      return data.keys().hasAll(['colegioId', 'comunicadoId', 'orden', 'imagenBase64', 'fechaExpiracion']) &&
+        data.keys().hasOnly(['colegioId', 'comunicadoId', 'orden', 'imagenBase64', 'fechaExpiracion']) &&
+        data.colegioId == colegioId &&
+        data.comunicadoId == comunicadoId &&
+        isValidId(data.colegioId) &&
+        isValidId(data.comunicadoId) &&
+        data.orden is int && data.orden >= 0 && data.orden <= 1 &&
+        data.imagenBase64 is string && data.imagenBase64.size() > 20 && data.imagenBase64.size() <= 750000 &&
+        data.fechaExpiracion is timestamp;
+    }
+
+    function isValidLicencia(data, colegioId) {
+      return data.keys().hasAll(['colegioId', 'estudiante', 'curso', 'motivo', 'dias', 'celular', 'fechaCreacion']) &&
+        data.keys().hasOnly(['colegioId', 'estudiante', 'curso', 'motivo', 'dias', 'celular', 'fechaCreacion']) &&
+        data.colegioId == colegioId &&
+        isValidId(data.colegioId) &&
+        data.estudiante is string && data.estudiante.size() >= 2 && data.estudiante.size() <= 120 &&
+        data.curso is string && data.curso.size() >= 1 && data.curso.size() <= 80 &&
+        data.motivo in ['Salud', 'Viaje', 'Asunto Familiar'] &&
+        data.dias in ['1', '2', '3+'] &&
+        data.celular is string && data.celular.size() >= 5 && data.celular.size() <= 30 &&
+        data.fechaCreacion is timestamp;
+    }
+
+    function isValidAsistencia(data, colegioId) {
+      return data.keys().hasAll(['colegioId', 'tutor', 'estudiante', 'curso', 'fechaCreacion']) &&
+        data.keys().hasOnly(['colegioId', 'tutor', 'estudiante', 'curso', 'fechaCreacion']) &&
+        data.colegioId == colegioId &&
+        isValidId(data.colegioId) &&
+        data.tutor is string && data.tutor.size() >= 2 && data.tutor.size() <= 120 &&
+        data.estudiante is string && data.estudiante.size() >= 2 && data.estudiante.size() <= 120 &&
+        data.curso is string && data.curso.size() >= 1 && data.curso.size() <= 80 &&
+        data.fechaCreacion is timestamp;
+    }
+
+    // 1. Admins directory
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Global ad configuration
+    // Note: Updated per user request to allow direct master-password Admin panel writes without Google Auth popup.
+    // Harden with Firebase Auth Custom Claims before broad public production rollout.
+    match /configuracion_global/publicidad {
+      allow get: if true;
+      allow create: if isValidAdConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidAdConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 3. Public school catalog
+    match /colegios/{colegioId} {
+      allow get: if isValidId(colegioId);
+      allow list: if true;
+      allow create: if isValidId(colegioId) && isValidColegio(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(colegioId) && isValidColegio(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(colegioId) && isAdmin();
+
+      // 4. School staff PIN hashes (point-get for PIN login, never listable)
+      match /seguridad/pines {
+        allow get: if isValidId(colegioId) && schoolExists(colegioId);
+        allow create: if isValidId(colegioId) && schoolExists(colegioId) && isValidColegioPines(incoming()) && incoming().updatedAt == request.time;
+        allow update: if isValidId(colegioId) && isValidColegioPines(incoming()) && incoming().updatedAt == request.time;
+        allow delete: if isValidId(colegioId) && isAdmin();
+      }
+
+      // 5. Official school notices (public read, auto-cleanup on expiration, staff publish/delete)
+      // Note: Static-site PIN access does not create Firebase Auth accounts.
+      // For hardened production, move staff writes/deletes behind Firebase Cloud Functions with Custom Claims.
+      match /comunicados/{comunicadoId} {
+        allow get: if isValidId(colegioId) && isValidId(comunicadoId);
+        allow list: if resource.data.colegioId == colegioId;
+        allow create: if isValidId(colegioId) && isValidId(comunicadoId) &&
+          schoolExists(colegioId) &&
+          isValidComunicado(incoming(), colegioId) &&
+          incoming().fechaCreacion == request.time &&
+          incoming().fechaExpiracion > request.time &&
+          incoming().fechaExpiracion <= request.time + duration.value(8, 'd');
+        allow update: if isValidId(colegioId) && isValidId(comunicadoId) &&
+          isAdmin() && isValidComunicado(incoming(), colegioId) &&
+          incoming().colegioId == existing().colegioId &&
+          incoming().fechaCreacion == existing().fechaCreacion;
+        allow delete: if isValidId(colegioId) && isValidId(comunicadoId) && (
+          isAdmin() ||
+          existing().fechaExpiracion < request.time ||
+          existing().colegioId == colegioId
+        );
+
+        // 6. On-demand compressed notice images subcollection
+        match /comunicados_imagenes/{imagenId} {
+          allow get: if isValidId(colegioId) && isValidId(comunicadoId) && isValidId(imagenId);
+          allow list: if resource.data.colegioId == colegioId && resource.data.comunicadoId == comunicadoId;
+          allow create: if isValidId(colegioId) && isValidId(comunicadoId) && isValidId(imagenId) &&
+            schoolExists(colegioId) &&
+            isValidComunicadoImagen(incoming(), colegioId, comunicadoId) &&
+            incoming().fechaExpiracion > request.time &&
+            incoming().fechaExpiracion <= request.time + duration.value(8, 'd');
+          allow update: if isValidId(colegioId) && isValidId(comunicadoId) && isValidId(imagenId) &&
+            isAdmin() && isValidComunicadoImagen(incoming(), colegioId, comunicadoId);
+          allow delete: if isValidId(colegioId) && isValidId(comunicadoId) && isValidId(imagenId) && (
+            isAdmin() ||
+            existing().fechaExpiracion < request.time ||
+            existing().comunicadoId == comunicadoId
+          );
+        }
+      }
+
+      // 7. Student leave requests (parents submit without login; staff reads inside school panel)
+      match /licencias/{licenciaId} {
+        allow get: if isValidId(colegioId) && isValidId(licenciaId) && isAdmin();
+        allow list: if resource.data.colegioId == colegioId;
+        allow create: if isValidId(colegioId) && isValidId(licenciaId) &&
+          schoolExists(colegioId) &&
+          isValidLicencia(incoming(), colegioId) &&
+          incoming().fechaCreacion == request.time;
+        allow delete: if isValidId(colegioId) && isValidId(licenciaId) && isAdmin();
+      }
+
+      // 8. QR attendance records (parents submit after QR scan; direction reads/exports CSV)
+      match /asistencias/{asistenciaId} {
+        allow get: if isValidId(colegioId) && isValidId(asistenciaId) && isAdmin();
+        allow list: if resource.data.colegioId == colegioId;
+        allow create: if isValidId(colegioId) && isValidId(asistenciaId) &&
+          schoolExists(colegioId) &&
+          isValidAsistencia(incoming(), colegioId) &&
+          incoming().fechaCreacion == request.time;
+        allow delete: if isValidId(colegioId) && isValidId(asistenciaId) && isAdmin();
+      }
+    }
+  }
+}
