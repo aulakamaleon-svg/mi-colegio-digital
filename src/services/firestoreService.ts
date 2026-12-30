@@ -77,7 +77,12 @@ function cacheWrite(key: string, data: unknown): void {
     const entry: CachedEntry<unknown> = { savedAt: Date.now(), data };
     window.localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(entry));
   } catch {
-    // Ignore storage quota issues silently
+    // Remove stale entry if storage quota overflows so old data never gets stuck
+    try {
+      window.localStorage.removeItem(CACHE_PREFIX + key);
+    } catch {
+      // Ignore
+    }
   }
 }
 
@@ -97,10 +102,22 @@ export function clearNoticeImageCache(comunicadoId?: string): void {
   }
 }
 
+export function invalidateAdCache(): void {
+  cacheRemove('publicidad');
+  if (isFirebaseConfigured) {
+    try {
+      window.localStorage.removeItem(LS_PREFIX + 'publicidad');
+    } catch {
+      // Ignore
+    }
+  }
+}
+
 export function invalidateSchoolCache(colegioId?: string): void {
   cacheRemove('colegios_all');
   cacheRemove('colegios_active');
   if (colegioId) {
+    cacheRemove(`colegio_${colegioId}`);
     cacheRemove(`comunicados_${colegioId}`);
   }
 }
@@ -138,18 +155,39 @@ function tsFromMs(ms: number): Timestamp {
 
 export async function getGlobalAdConfig(forceRefresh = false): Promise<GlobalAdConfig> {
   if (!isFirebaseConfigured) {
-    return lsRead<GlobalAdConfig>('publicidad', { ...DEFAULT_AD_CONFIG });
+    const raw = lsRead<Partial<GlobalAdConfig>>('publicidad', {});
+    return {
+      ...DEFAULT_AD_CONFIG,
+      ...raw,
+      activo: Boolean(raw.activo),
+      splashImagen: raw.splashImagen || '',
+      splashTexto: raw.splashTexto || '',
+      splashUrl: raw.splashUrl || '',
+      bannerImagen: raw.bannerImagen || '',
+      bannerTitulo: raw.bannerTitulo || '',
+      bannerSubtitulo: raw.bannerSubtitulo || '',
+      bannerUrl: raw.bannerUrl || '',
+      bannerInferiorImagen: raw.bannerInferiorImagen || '',
+      bannerInferiorTitulo: raw.bannerInferiorTitulo || '',
+      bannerInferiorSubtitulo: raw.bannerInferiorSubtitulo || '',
+      bannerInferiorUrl: raw.bannerInferiorUrl || '',
+    };
   }
 
   if (!forceRefresh) {
     const cached = cacheRead<GlobalAdConfig>('publicidad', CACHE_TTL_ADS_MS);
-    if (cached) return cached;
+    if (cached) {
+      return {
+        ...DEFAULT_AD_CONFIG,
+        ...cached,
+      };
+    }
   }
 
   try {
     const snap = await getDoc(doc(db, 'configuracion_global', 'publicidad'));
     if (!snap.exists()) {
-      cacheWrite('publicidad', DEFAULT_AD_CONFIG);
+      cacheRemove('publicidad');
       return { ...DEFAULT_AD_CONFIG };
     }
     const data = snap.data() as Partial<GlobalAdConfig>;
@@ -162,40 +200,68 @@ export async function getGlobalAdConfig(forceRefresh = false): Promise<GlobalAdC
       bannerTitulo: data.bannerTitulo || '',
       bannerSubtitulo: data.bannerSubtitulo || '',
       bannerUrl: data.bannerUrl || '',
+      bannerInferiorImagen: data.bannerInferiorImagen || '',
+      bannerInferiorTitulo: data.bannerInferiorTitulo || '',
+      bannerInferiorSubtitulo: data.bannerInferiorSubtitulo || '',
+      bannerInferiorUrl: data.bannerInferiorUrl || '',
       updatedAt: null,
     };
     cacheWrite('publicidad', normalized);
     return normalized;
   } catch (error) {
     console.warn('No se pudo leer configuración de publicidad:', error);
-    return cacheRead<GlobalAdConfig>('publicidad', 24 * 60 * 60 * 1000) || { ...DEFAULT_AD_CONFIG };
+    const stale = cacheRead<GlobalAdConfig>('publicidad', 24 * 60 * 60 * 1000);
+    return stale ? { ...DEFAULT_AD_CONFIG, ...stale } : { ...DEFAULT_AD_CONFIG };
   }
 }
 
-export async function saveGlobalAdConfig(config: Omit<GlobalAdConfig, 'updatedAt'>): Promise<void> {
-  const payload = {
+export async function saveGlobalAdConfig(
+  config: Omit<GlobalAdConfig, 'updatedAt'>
+): Promise<GlobalAdConfig> {
+  const splashImagen = config.splashImagen || '';
+  const bannerImagen = config.bannerImagen || '';
+  const bannerInferiorImagen = config.bannerInferiorImagen || '';
+
+  if (
+    splashImagen.length > 250000 ||
+    bannerImagen.length > 250000 ||
+    bannerInferiorImagen.length > 250000
+  ) {
+    throw new Error('Una de las imágenes supera el tamaño máximo permitido (250 KB). Vuelve a subirla.');
+  }
+
+  const payload: GlobalAdConfig = {
     activo: Boolean(config.activo),
-    splashImagen: (config.splashImagen || '').slice(0, 250000),
+    splashImagen,
     splashTexto: (config.splashTexto || '').trim().slice(0, 160),
     splashUrl: (config.splashUrl || '').trim().slice(0, 500),
-    bannerImagen: (config.bannerImagen || '').slice(0, 250000),
+    bannerImagen,
     bannerTitulo: (config.bannerTitulo || '').trim().slice(0, 120),
     bannerSubtitulo: (config.bannerSubtitulo || '').trim().slice(0, 200),
     bannerUrl: (config.bannerUrl || '').trim().slice(0, 500),
+    bannerInferiorImagen,
+    bannerInferiorTitulo: (config.bannerInferiorTitulo || '').trim().slice(0, 120),
+    bannerInferiorSubtitulo: (config.bannerInferiorSubtitulo || '').trim().slice(0, 200),
+    bannerInferiorUrl: (config.bannerInferiorUrl || '').trim().slice(0, 500),
+    updatedAt: null,
   };
+
+  invalidateAdCache();
 
   if (!isFirebaseConfigured) {
     lsWrite('publicidad', payload);
     cacheWrite('publicidad', payload);
-    return;
+    return payload;
   }
 
   try {
+    const { updatedAt: _omit, ...firestoreFields } = payload;
     await setDoc(doc(db, 'configuracion_global', 'publicidad'), {
-      ...payload,
+      ...firestoreFields,
       updatedAt: serverTimestamp(),
     });
     cacheWrite('publicidad', payload);
+    return payload;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, AD_DOC_PATH);
   }
@@ -244,19 +310,47 @@ export async function listColegios(onlyActive = false, forceRefresh = false): Pr
   }
 }
 
-export async function getColegioById(colegioId: string): Promise<Colegio | null> {
+export async function getColegioById(
+  colegioId: string,
+  forceRefresh = false
+): Promise<Colegio | null> {
   if (!isFirebaseConfigured) {
     return lsRead<Colegio[]>('colegios', []).find((c) => c.id === colegioId) || null;
   }
-  const cachedAll = cacheRead<Colegio[]>('colegios_all', CACHE_TTL_SCHOOLS_MS);
-  const hit = cachedAll?.find((c) => c.id === colegioId);
-  if (hit) return hit;
+
+  const cacheKey = `colegio_${colegioId}`;
+  if (!forceRefresh) {
+    const cachedSingle = cacheRead<Colegio>(cacheKey, CACHE_TTL_SCHOOLS_MS);
+    if (cachedSingle) return cachedSingle;
+
+    const cachedAll = cacheRead<Colegio[]>('colegios_all', CACHE_TTL_SCHOOLS_MS);
+    const hit = cachedAll?.find((c) => c.id === colegioId);
+    if (hit) {
+      cacheWrite(cacheKey, hit);
+      return hit;
+    }
+  }
 
   try {
     const snap = await getDoc(doc(db, 'colegios', colegioId));
-    if (!snap.exists()) return null;
-    return { id: snap.id, ...(snap.data() as Omit<Colegio, 'id'>) };
+    if (!snap.exists()) {
+      cacheRemove(cacheKey);
+      return null;
+    }
+    const raw = snap.data() as Omit<Colegio, 'id'>;
+    const item: Colegio = {
+      id: snap.id,
+      nombre: raw.nombre,
+      ciudad: raw.ciudad || '',
+      escudo: raw.escudo || '',
+      cursos: Array.isArray(raw.cursos) ? raw.cursos : [],
+      activo: Boolean(raw.activo),
+    };
+    cacheWrite(cacheKey, item);
+    return item;
   } catch (error) {
+    const stale = cacheRead<Colegio>(cacheKey, 24 * 60 * 60 * 1000);
+    if (stale) return stale;
     handleFirestoreError(error, OperationType.GET, `colegios/${colegioId}`);
   }
 }
@@ -507,11 +601,13 @@ export async function getColegioPinHints(colegioId: string): Promise<{
   }
 }
 
+export const DEMO_SCHOOL_ID = 'colegio-demo';
+
 export async function verifyStaffPin(colegioId: string, pin: string): Promise<StaffRole | null> {
   const cleanPin = pin.trim();
   if (!/^\d{5}$/.test(cleanPin)) return null;
 
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured || colegioId === DEMO_SCHOOL_ID) {
     const data = lsRead<Record<string, Omit<ColegioPines, 'updatedAt'>>>('pines', {})[colegioId];
     if (!data) return null;
     const enteredHash = await hashSchoolPin(colegioId, cleanPin);
@@ -572,7 +668,7 @@ export async function listActiveComunicadosAndCleanup(
   colegioId: string,
   forceRefresh = false
 ): Promise<Comunicado[]> {
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured || colegioId === DEMO_SCHOOL_ID) {
     const all = lsRead<LocalNotice[]>(`comunicados_${colegioId}`, []);
     const nowMs = Date.now();
     const active = all.filter((n) => n.expiresMs > nowMs);
@@ -805,6 +901,7 @@ interface LocalLicencia {
   motivo: LeaveReason;
   dias: LeaveDays;
   celular: string;
+  respaldoBase64?: string;
   createdMs: number;
 }
 
@@ -815,8 +912,11 @@ export async function createLicencia(input: {
   motivo: LeaveReason;
   dias: LeaveDays;
   celular: string;
+  respaldoBase64?: string;
 }): Promise<void> {
-  if (!isFirebaseConfigured) {
+  const cleanRespaldo = (input.respaldoBase64 || '').slice(0, 440000);
+
+  if (!isFirebaseConfigured || input.colegioId === DEMO_SCHOOL_ID) {
     const list = lsRead<LocalLicencia[]>(`licencias_${input.colegioId}`, []);
     lsWrite(`licencias_${input.colegioId}`, [
       {
@@ -827,6 +927,7 @@ export async function createLicencia(input: {
         motivo: input.motivo,
         dias: input.dias,
         celular: input.celular.trim().slice(0, 30),
+        ...(cleanRespaldo ? { respaldoBase64: cleanRespaldo } : {}),
         createdMs: Date.now(),
       },
       ...list,
@@ -836,7 +937,7 @@ export async function createLicencia(input: {
 
   const path = `colegios/${input.colegioId}/licencias`;
   try {
-    await addDoc(collection(db, 'colegios', input.colegioId, 'licencias'), {
+    const payload: Record<string, unknown> = {
       colegioId: input.colegioId,
       estudiante: input.estudiante.trim().slice(0, 120),
       curso: input.curso.trim().slice(0, 80),
@@ -844,14 +945,18 @@ export async function createLicencia(input: {
       dias: input.dias,
       celular: input.celular.trim().slice(0, 30),
       fechaCreacion: serverTimestamp(),
-    });
+    };
+    if (cleanRespaldo) {
+      payload.respaldoBase64 = cleanRespaldo;
+    }
+    await addDoc(collection(db, 'colegios', input.colegioId, 'licencias'), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
 export async function listLicencias(colegioId: string): Promise<Licencia[]> {
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured || colegioId === DEMO_SCHOOL_ID) {
     return lsRead<LocalLicencia[]>(`licencias_${colegioId}`, [])
       .sort((a, b) => b.createdMs - a.createdMs)
       .map((l) => ({
@@ -862,6 +967,7 @@ export async function listLicencias(colegioId: string): Promise<Licencia[]> {
         motivo: l.motivo,
         dias: l.dias,
         celular: l.celular,
+        respaldoBase64: l.respaldoBase64 || undefined,
         fechaCreacion: tsFromMs(l.createdMs),
       }));
   }
@@ -900,7 +1006,7 @@ export async function createAsistencia(input: {
   estudiante: string;
   curso: string;
 }): Promise<void> {
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured || input.colegioId === DEMO_SCHOOL_ID) {
     const list = lsRead<LocalAsistencia[]>(`asistencias_${input.colegioId}`, []);
     lsWrite(`asistencias_${input.colegioId}`, [
       {
@@ -931,7 +1037,7 @@ export async function createAsistencia(input: {
 }
 
 export async function listAsistencias(colegioId: string): Promise<Asistencia[]> {
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured || colegioId === DEMO_SCHOOL_ID) {
     return lsRead<LocalAsistencia[]>(`asistencias_${colegioId}`, [])
       .sort((a, b) => b.createdMs - a.createdMs)
       .map((a) => ({

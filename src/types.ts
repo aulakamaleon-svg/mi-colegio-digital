@@ -35,6 +35,10 @@ export interface GlobalAdConfig {
   bannerTitulo: string;
   bannerSubtitulo: string;
   bannerUrl: string;
+  bannerInferiorImagen: string;
+  bannerInferiorTitulo: string;
+  bannerInferiorSubtitulo: string;
+  bannerInferiorUrl: string;
   updatedAt?: Timestamp | null;
 }
 
@@ -65,6 +69,7 @@ export interface Licencia {
   motivo: LeaveReason;
   dias: LeaveDays;
   celular: string;
+  respaldoBase64?: string;
   fechaCreacion?: Timestamp | null;
 }
 
@@ -77,7 +82,9 @@ export interface Asistencia {
   fechaCreacion?: Timestamp | null;
 }
 
-export type AppView = 'select-school' | 'splash' | 'parent' | 'staff-panel' | 'admin-panel';
+export type AppView = 'landing' | 'splash' | 'parent' | 'staff-panel' | 'admin-panel';
+export type SchoolSubPage = 'home' | 'licencias' | 'asistencia' | 'direccion' | 'junta';
+export type StaffTab = 'comunicados' | 'licencias' | 'asistencias' | 'qr';
 
 export const DEFAULT_AD_CONFIG: GlobalAdConfig = {
   activo: false,
@@ -88,4 +95,8 @@ export const DEFAULT_AD_CONFIG: GlobalAdConfig = {
   bannerTitulo: '',
   bannerSubtitulo: '',
   bannerUrl: '',
+  bannerInferiorImagen: '',
+  bannerInferiorTitulo: '',
+  bannerInferiorSubtitulo: '',
+  bannerInferiorUrl: '',
 };

@@ -42,22 +42,26 @@ export async function compressImageToJpegBase64(
   let currentQuality = quality;
   let output = canvas.toDataURL('image/jpeg', currentQuality);
 
-  // Reducción progresiva si la imagen supera el límite seguro de Firestore
+  // Reducción progresiva de calidad y resolución si la imagen supera el límite seguro de Firestore
   while (output.length > maxBytes && currentQuality > 0.35) {
-    currentQuality -= 0.1;
-    output = canvas.toDataURL('image/jpeg', currentQuality);
+    currentQuality -= 0.08;
+    output = canvas.toDataURL('image/jpeg', Math.max(0.35, currentQuality));
   }
 
-  if (output.length > maxBytes && targetWidth > 600) {
-    const scale = 0.75;
-    targetWidth = Math.round(targetWidth * scale);
-    targetHeight = Math.round(targetHeight * scale);
+  let scaleAttempts = 0;
+  while (output.length > maxBytes && targetWidth > 360 && scaleAttempts < 4) {
+    scaleAttempts += 1;
+    targetWidth = Math.max(360, Math.round(targetWidth * 0.78));
+    targetHeight = Math.max(1, Math.round(targetHeight * 0.78));
     canvas.width = targetWidth;
     canvas.height = targetHeight;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, targetWidth, targetHeight);
     ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-    output = canvas.toDataURL('image/jpeg', 0.65);
+    output = canvas.toDataURL('image/jpeg', 0.6);
+    if (output.length > maxBytes) {
+      output = canvas.toDataURL('image/jpeg', 0.45);
+    }
   }
 
   return output;

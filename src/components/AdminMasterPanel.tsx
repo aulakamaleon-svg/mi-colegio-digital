@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
   ImagePlus,
+  Link2,
   Loader2,
   LogOut,
   Megaphone,
@@ -33,6 +34,7 @@ import { SchoolCrest } from './SchoolCrest';
 interface AdminMasterPanelProps {
   onExit: () => void;
   onDataChanged: () => void;
+  onAdsUpdated?: (config: GlobalAdConfig) => void;
 }
 
 type AdminTab = 'colegios' | 'publicidad';
@@ -55,6 +57,7 @@ const DEFAULT_COURSES_TEXT = [
 export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
   onExit,
   onDataChanged,
+  onAdsUpdated,
 }) => {
   const [masterPassword, setMasterPassword] = useState('');
   const [masterUnlocked, setMasterUnlocked] = useState(false);
@@ -112,7 +115,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
   const loadAds = useCallback(async () => {
     setLoadingAd(true);
     try {
-      const cfg = await getGlobalAdConfig();
+      const cfg = await getGlobalAdConfig(true);
       setAdConfig(cfg);
     } finally {
       setLoadingAd(false);
@@ -128,6 +131,37 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
   const showToast = (msg: string) => {
     setAdminToast(msg);
     window.setTimeout(() => setAdminToast(null), 3000);
+  };
+
+  const handleCopySchoolLink = async (schoolId: string) => {
+    const url = `${window.location.origin}/?c=${encodeURIComponent(schoolId)}`;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      showToast('Enlace copiado');
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Enlace copiado');
+    }
   };
 
   const handleVerifyMasterPassword = async (e: React.FormEvent) => {
@@ -199,21 +233,24 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
     }
   };
 
-  const handleAdImageFile = async (target: 'splash' | 'banner', file: File | null) => {
+  const handleAdImageFile = async (
+    target: 'splash' | 'banner' | 'bannerInferior',
+    file: File | null
+  ) => {
     if (!file) return;
     setAdFeedback(null);
     try {
       const compressed = await compressImageToJpegBase64(
         file,
-        target === 'splash' ? 400 : 800,
+        target === 'splash' ? 400 : 1000,
         0.75,
-        180_000
+        target === 'splash' ? 180_000 : 220_000
       );
-      setAdConfig((prev) =>
-        target === 'splash'
-          ? { ...prev, splashImagen: compressed }
-          : { ...prev, bannerImagen: compressed }
-      );
+      setAdConfig((prev) => {
+        if (target === 'splash') return { ...prev, activo: true, splashImagen: compressed };
+        if (target === 'banner') return { ...prev, activo: true, bannerImagen: compressed };
+        return { ...prev, activo: true, bannerInferiorImagen: compressed };
+      });
     } catch {
       setAdFeedback({ type: 'err', text: 'Error al comprimir imagen.' });
     }
@@ -338,7 +375,11 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
     e.preventDefault();
     setAdFeedback(null);
 
-    if (!isValidSafeUrl(adConfig.splashUrl) || !isValidSafeUrl(adConfig.bannerUrl)) {
+    if (
+      !isValidSafeUrl(adConfig.splashUrl) ||
+      !isValidSafeUrl(adConfig.bannerUrl) ||
+      !isValidSafeUrl(adConfig.bannerInferiorUrl)
+    ) {
       setAdFeedback({
         type: 'err',
         text: 'El enlace debe iniciar con https:// o http://',
@@ -348,7 +389,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
 
     setSavingAd(true);
     try {
-      await saveGlobalAdConfig({
+      const saved = await saveGlobalAdConfig({
         activo: adConfig.activo,
         splashImagen: adConfig.splashImagen,
         splashTexto: adConfig.splashTexto,
@@ -357,11 +398,20 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
         bannerTitulo: adConfig.bannerTitulo,
         bannerSubtitulo: adConfig.bannerSubtitulo,
         bannerUrl: adConfig.bannerUrl,
+        bannerInferiorImagen: adConfig.bannerInferiorImagen,
+        bannerInferiorTitulo: adConfig.bannerInferiorTitulo,
+        bannerInferiorSubtitulo: adConfig.bannerInferiorSubtitulo,
+        bannerInferiorUrl: adConfig.bannerInferiorUrl,
       });
+      setAdConfig(saved);
+      onAdsUpdated?.(saved);
       onDataChanged();
-      setAdFeedback({ type: 'ok', text: 'Publicidad guardada' });
-    } catch {
-      setAdFeedback({ type: 'err', text: 'Error al guardar publicidad.' });
+      setAdFeedback({ type: 'ok', text: 'Publicidad guardada y actualizada' });
+    } catch (err) {
+      setAdFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error al guardar publicidad.',
+      });
     } finally {
       setSavingAd(false);
     }
@@ -600,7 +650,15 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopySchoolLink(school.id)}
+                          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer mr-auto"
+                        >
+                          <Link2 className="h-4 w-4 text-emerald-600" />
+                          <span>Copiar Enlace Único</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleToggleSchool(school)}
@@ -670,44 +728,51 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
             {loadingAd ? (
               <div className="py-8 text-center text-sm text-indigo-500">Cargando...</div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Splash ad */}
-                <div className="space-y-4">
-                  <h3 className="font-display text-sm font-bold text-indigo-700">
-                    Splash Screen
-                  </h3>
-                  <div className="flex items-center gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* 1. Splash Screen (2 segundos) */}
+                <div className="rounded-2xl bg-indigo-50/40 border border-indigo-100 p-4 space-y-3.5">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-indigo-700">
+                      1. Splash Screen
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Pantalla de bienvenida (2.5 segundos)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
                     {adConfig.splashImagen ? (
                       <img
                         src={adConfig.splashImagen}
                         alt="Splash"
-                        className="h-16 w-16 rounded-2xl object-cover border border-indigo-100"
+                        className="h-16 w-16 rounded-2xl object-cover border border-indigo-100 bg-white shrink-0"
                       />
                     ) : (
-                      <div className="h-16 w-16 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-400">
+                      <div className="h-16 w-16 rounded-2xl bg-indigo-100/70 flex items-center justify-center text-indigo-500 shrink-0">
                         <ImagePlus className="h-6 w-6" />
                       </div>
                     )}
-                    <label className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl bg-indigo-50 text-xs font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer">
-                      <span>Subir imagen</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          void handleAdImageFile('splash', e.target.files?.[0] || null)
-                        }
-                      />
-                    </label>
-                    {adConfig.splashImagen && (
-                      <button
-                        type="button"
-                        onClick={() => setAdConfig((p) => ({ ...p, splashImagen: '' }))}
-                        className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        Quitar
-                      </button>
-                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="inline-flex items-center justify-center gap-2 min-h-[38px] px-3.5 rounded-xl bg-white border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer">
+                        <span>Subir imagen</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleAdImageFile('splash', e.target.files?.[0] || null)
+                          }
+                        />
+                      </label>
+                      {adConfig.splashImagen && (
+                        <button
+                          type="button"
+                          onClick={() => setAdConfig((p) => ({ ...p, splashImagen: '' }))}
+                          className="text-left text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Quitar imagen
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <input
                     type="text"
@@ -715,63 +780,70 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
                     value={adConfig.splashTexto}
                     onChange={(e) => setAdConfig((p) => ({ ...p, splashTexto: e.target.value }))}
                     placeholder="Texto breve"
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
                   />
                   <input
                     type="url"
                     maxLength={500}
                     value={adConfig.splashUrl}
                     onChange={(e) => setAdConfig((p) => ({ ...p, splashUrl: e.target.value }))}
-                    placeholder="https://..."
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900"
+                    placeholder="Enlace de destino (https://...)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
                   />
                 </div>
 
-                {/* Banner ad */}
-                <div className="space-y-4">
-                  <h3 className="font-display text-sm font-bold text-orange-600">
-                    Banner principal
-                  </h3>
-                  <div className="flex items-center gap-4">
+                {/* 2. Banner Superior */}
+                <div className="rounded-2xl bg-orange-50/40 border border-orange-100 p-4 space-y-3.5">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-orange-700">
+                      2. Banner Superior
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Arriba de los botones de Licencia y QR
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
                     {adConfig.bannerImagen ? (
                       <img
                         src={adConfig.bannerImagen}
-                        alt="Banner"
-                        className="h-16 w-16 rounded-2xl object-cover border border-orange-100"
+                        alt="Banner Superior"
+                        className="h-16 w-24 rounded-xl object-cover border border-orange-100 bg-white shrink-0"
                       />
                     ) : (
-                      <div className="h-16 w-16 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-400">
+                      <div className="h-16 w-24 rounded-xl bg-orange-100/70 flex items-center justify-center text-orange-500 shrink-0">
                         <ImagePlus className="h-6 w-6" />
                       </div>
                     )}
-                    <label className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl bg-orange-50 text-xs font-bold text-orange-700 hover:bg-orange-100 cursor-pointer">
-                      <span>Subir imagen</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          void handleAdImageFile('banner', e.target.files?.[0] || null)
-                        }
-                      />
-                    </label>
-                    {adConfig.bannerImagen && (
-                      <button
-                        type="button"
-                        onClick={() => setAdConfig((p) => ({ ...p, bannerImagen: '' }))}
-                        className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        Quitar
-                      </button>
-                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="inline-flex items-center justify-center gap-2 min-h-[38px] px-3.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-orange-700 hover:bg-orange-50 cursor-pointer">
+                        <span>Subir imagen</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleAdImageFile('banner', e.target.files?.[0] || null)
+                          }
+                        />
+                      </label>
+                      {adConfig.bannerImagen && (
+                        <button
+                          type="button"
+                          onClick={() => setAdConfig((p) => ({ ...p, bannerImagen: '' }))}
+                          className="text-left text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Quitar imagen
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <input
                     type="text"
                     maxLength={120}
                     value={adConfig.bannerTitulo}
                     onChange={(e) => setAdConfig((p) => ({ ...p, bannerTitulo: e.target.value }))}
-                    placeholder="Título"
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900"
+                    placeholder="Título (opcional)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
                   />
                   <input
                     type="text"
@@ -780,16 +852,95 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
                     onChange={(e) =>
                       setAdConfig((p) => ({ ...p, bannerSubtitulo: e.target.value }))
                     }
-                    placeholder="Subtítulo"
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900"
+                    placeholder="Subtítulo (opcional)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
                   />
                   <input
                     type="url"
                     maxLength={500}
                     value={adConfig.bannerUrl}
                     onChange={(e) => setAdConfig((p) => ({ ...p, bannerUrl: e.target.value }))}
-                    placeholder="https://..."
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900"
+                    placeholder="Enlace de destino (https://...)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
+                  />
+                </div>
+
+                {/* 3. Banner Inferior */}
+                <div className="rounded-2xl bg-emerald-50/40 border border-emerald-100 p-4 space-y-3.5">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-emerald-700">
+                      3. Banner Inferior
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Debajo del botón de Administración
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {adConfig.bannerInferiorImagen ? (
+                      <img
+                        src={adConfig.bannerInferiorImagen}
+                        alt="Banner Inferior"
+                        className="h-16 w-24 rounded-xl object-cover border border-emerald-100 bg-white shrink-0"
+                      />
+                    ) : (
+                      <div className="h-16 w-24 rounded-xl bg-emerald-100/70 flex items-center justify-center text-emerald-500 shrink-0">
+                        <ImagePlus className="h-6 w-6" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="inline-flex items-center justify-center gap-2 min-h-[38px] px-3.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                        <span>Subir imagen</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleAdImageFile('bannerInferior', e.target.files?.[0] || null)
+                          }
+                        />
+                      </label>
+                      {adConfig.bannerInferiorImagen && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAdConfig((p) => ({ ...p, bannerInferiorImagen: '' }))
+                          }
+                          className="text-left text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Quitar imagen
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={adConfig.bannerInferiorTitulo}
+                    onChange={(e) =>
+                      setAdConfig((p) => ({ ...p, bannerInferiorTitulo: e.target.value }))
+                    }
+                    placeholder="Título (opcional)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
+                  />
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={adConfig.bannerInferiorSubtitulo}
+                    onChange={(e) =>
+                      setAdConfig((p) => ({ ...p, bannerInferiorSubtitulo: e.target.value }))
+                    }
+                    placeholder="Subtítulo (opcional)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
+                  />
+                  <input
+                    type="url"
+                    maxLength={500}
+                    value={adConfig.bannerInferiorUrl}
+                    onChange={(e) =>
+                      setAdConfig((p) => ({ ...p, bannerInferiorUrl: e.target.value }))
+                    }
+                    placeholder="Enlace de destino (https://...)"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
                   />
                 </div>
               </div>

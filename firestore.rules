@@ -53,7 +53,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'activo', 'splashImagen', 'splashTexto', 'splashUrl',
-          'bannerImagen', 'bannerTitulo', 'bannerSubtitulo', 'bannerUrl', 'updatedAt'
+          'bannerImagen', 'bannerTitulo', 'bannerSubtitulo', 'bannerUrl',
+          'bannerInferiorImagen', 'bannerInferiorTitulo', 'bannerInferiorSubtitulo', 'bannerInferiorUrl',
+          'updatedAt'
         ]) &&
         data.activo is bool &&
         data.splashImagen is string && data.splashImagen.size() <= 250000 &&
@@ -63,6 +65,10 @@ service cloud.firestore {
         data.bannerTitulo is string && data.bannerTitulo.size() <= 120 &&
         data.bannerSubtitulo is string && data.bannerSubtitulo.size() <= 200 &&
         data.bannerUrl is string && data.bannerUrl.size() <= 500 &&
+        (!('bannerInferiorImagen' in data) || (data.bannerInferiorImagen is string && data.bannerInferiorImagen.size() <= 250000)) &&
+        (!('bannerInferiorTitulo' in data) || (data.bannerInferiorTitulo is string && data.bannerInferiorTitulo.size() <= 120)) &&
+        (!('bannerInferiorSubtitulo' in data) || (data.bannerInferiorSubtitulo is string && data.bannerInferiorSubtitulo.size() <= 200)) &&
+        (!('bannerInferiorUrl' in data) || (data.bannerInferiorUrl is string && data.bannerInferiorUrl.size() <= 500)) &&
         data.updatedAt is timestamp;
     }
 
@@ -120,7 +126,7 @@ service cloud.firestore {
 
     function isValidLicencia(data, colegioId) {
       return data.keys().hasAll(['colegioId', 'estudiante', 'curso', 'motivo', 'dias', 'celular', 'fechaCreacion']) &&
-        data.keys().hasOnly(['colegioId', 'estudiante', 'curso', 'motivo', 'dias', 'celular', 'fechaCreacion']) &&
+        data.keys().hasOnly(['colegioId', 'estudiante', 'curso', 'motivo', 'dias', 'celular', 'respaldoBase64', 'fechaCreacion']) &&
         data.colegioId == colegioId &&
         isValidId(data.colegioId) &&
         data.estudiante is string && data.estudiante.size() >= 2 && data.estudiante.size() <= 120 &&
@@ -128,6 +134,7 @@ service cloud.firestore {
         data.motivo in ['Salud', 'Viaje', 'Asunto Familiar'] &&
         data.dias in ['1', '2', '3+'] &&
         data.celular is string && data.celular.size() >= 5 && data.celular.size() <= 30 &&
+        (!('respaldoBase64' in data) || (data.respaldoBase64 is string && data.respaldoBase64.size() <= 450000)) &&
         data.fechaCreacion is timestamp;
     }
 

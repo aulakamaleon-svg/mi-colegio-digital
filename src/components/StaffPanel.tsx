@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Download,
+  Eye,
   FileText,
   ImagePlus,
   Loader2,
@@ -23,7 +24,7 @@ import {
   listAsistencias,
   listLicencias,
 } from '../services/firestoreService';
-import type { Asistencia, Colegio, Comunicado, Licencia, NoticeIssuer, StaffRole } from '../types';
+import type { Asistencia, Colegio, Comunicado, Licencia, NoticeIssuer, StaffRole, StaffTab } from '../types';
 import {
   compressImageToJpegBase64,
   daysUntilExpiration,
@@ -32,15 +33,15 @@ import {
   formatISODate,
   formatShortDate,
 } from '../utils/media';
+import { ImageLightbox } from './ImageLightbox';
 import { SchoolCrest } from './SchoolCrest';
 
 interface StaffPanelProps {
   school: Colegio;
   role: StaffRole;
+  initialTab?: StaffTab;
   onExit: () => void;
 }
-
-type DirectionTab = 'comunicados' | 'licencias' | 'asistencias' | 'qr';
 
 const ROLE_LABELS: Record<StaffRole, { title: string; badgeClass: string }> = {
   direccion: { title: 'Dirección', badgeClass: 'bg-blue-500/30 text-white border border-white/25' },
@@ -48,10 +49,20 @@ const ROLE_LABELS: Record<StaffRole, { title: string; badgeClass: string }> = {
   profesores: { title: 'Profesores', badgeClass: 'bg-white/20 text-white border border-white/25' },
 };
 
-export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) => {
-  const [activeTab, setActiveTab] = useState<DirectionTab>(
-    role === 'profesores' ? 'licencias' : 'comunicados'
-  );
+export const StaffPanel: React.FC<StaffPanelProps> = ({
+  school,
+  role,
+  initialTab,
+  onExit,
+}) => {
+  const defaultTab: StaffTab =
+    role === 'profesores'
+      ? 'licencias'
+      : role === 'junta'
+        ? 'comunicados'
+        : initialTab || 'comunicados';
+
+  const [activeTab, setActiveTab] = useState<StaffTab>(defaultTab);
 
   const [notices, setNotices] = useState<Comunicado[]>([]);
   const [loadingNotices, setLoadingNotices] = useState(false);
@@ -73,6 +84,9 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) 
   const [loadingAsistencias, setLoadingAsistencias] = useState(false);
   const [cursoFilterAsis, setCursoFilterAsis] = useState('ALL');
   const [dateFilterAsis, setDateFilterAsis] = useState('');
+  const [backupViewer, setBackupViewer] = useState<{ title: string; imageBase64: string } | null>(
+    null
+  );
 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const qrPayload = `AGENDA_ESCOLAR:${school.id}`;
@@ -256,17 +270,17 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) 
 
   const roleMeta = ROLE_LABELS[role];
 
-  const tabs: { id: DirectionTab; label: string; icon: React.ReactNode; activeClass: string }[] =
+  const tabs: { id: StaffTab; label: string; icon: React.ReactNode; activeClass: string }[] =
     role === 'direccion'
       ? [
           { id: 'comunicados', label: 'Comunicados', icon: <FileText className="h-4 w-4" />, activeClass: 'bg-blue-600 text-white' },
-          { id: 'licencias', label: 'Licencias', icon: <ClipboardList className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white' },
-          { id: 'asistencias', label: 'Asistencias', icon: <CheckCircle2 className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-amber-500 to-orange-600 text-white' },
+          { id: 'licencias', label: 'Licencias', icon: <ClipboardList className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white' },
+          { id: 'asistencias', label: 'Asistencias', icon: <CheckCircle2 className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-[#059669] to-[#10B981] text-white' },
           { id: 'qr', label: 'QR', icon: <QrCode className="h-4 w-4" />, activeClass: 'bg-indigo-600 text-white' },
         ]
       : role === 'junta'
-        ? [{ id: 'comunicados', label: 'Mis comunicados', icon: <FileText className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white' }]
-        : [{ id: 'licencias', label: 'Licencias', icon: <ClipboardList className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white' }];
+        ? [{ id: 'comunicados', label: 'Mis comunicados', icon: <FileText className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] text-white' }]
+        : [{ id: 'licencias', label: 'Licencias', icon: <ClipboardList className="h-4 w-4" />, activeClass: 'bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white' }];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -588,6 +602,7 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) 
                       <th className="px-5 py-3">Motivo</th>
                       <th className="px-5 py-3">Días</th>
                       <th className="px-5 py-3">Celular</th>
+                      <th className="px-5 py-3">Respaldo</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -604,6 +619,25 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) 
                         </td>
                         <td className="px-5 py-3.5 text-slate-700 tabular-nums whitespace-nowrap">
                           {l.celular}
+                        </td>
+                        <td className="px-5 py-3.5 whitespace-nowrap">
+                          {l.respaldoBase64 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBackupViewer({
+                                  title: `Respaldo · ${l.estudiante}`,
+                                  imageBase64: l.respaldoBase64!,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-orange-50 border border-orange-200 text-xs font-bold text-orange-700 hover:bg-orange-100 cursor-pointer"
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Ver respaldo</span>
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -739,6 +773,23 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({ school, role, onExit }) 
           </section>
         )}
       </main>
+
+      {backupViewer && (
+        <ImageLightbox
+          title={backupViewer.title}
+          images={[
+            {
+              id: 'respaldo',
+              colegioId: school.id,
+              comunicadoId: 'respaldo',
+              orden: 0,
+              imagenBase64: backupViewer.imageBase64,
+            },
+          ]}
+          initialIndex={0}
+          onClose={() => setBackupViewer(null)}
+        />
+      )}
     </div>
   );
 };

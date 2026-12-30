@@ -1,35 +1,76 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { AdminMasterPanel } from './components/AdminMasterPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ParentPortal } from './components/ParentPortal';
+import { ParentPortal, type PinPromptConfig } from './components/ParentPortal';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { SchoolSelector } from './components/SchoolSelector';
 import { SplashScreen } from './components/SplashScreen';
 import { StaffPanel } from './components/StaffPanel';
 import { StaffPinModal } from './components/StaffPinModal';
 import { testConnection } from './firebase';
 import { isFirebaseConfigured } from './firebaseConfig';
-import { getGlobalAdConfig, listColegios } from './services/firestoreService';
+import {
+  DEMO_SCHOOL_ID,
+  getColegioById,
+  getGlobalAdConfig,
+  listColegios,
+} from './services/firestoreService';
 import {
   DEFAULT_AD_CONFIG,
   type AppView,
   type Colegio,
   type GlobalAdConfig,
+  type SchoolSubPage,
   type StaffRole,
+  type StaffTab,
 } from './types';
 
-const STORAGE_SCHOOL_KEY = 'agenda_escolar_selected_school_id';
+const DEMO_SCHOOL: Colegio = {
+  id: DEMO_SCHOOL_ID,
+  nombre: 'Unidad Educativa Demo',
+  ciudad: 'Mi Colegio Digital',
+  escudo: '',
+  cursos: [
+    '1ro Primaria A',
+    '2do Primaria A',
+    '3ro Primaria A',
+    '4to Primaria A',
+    '5to Primaria A',
+    '6to Primaria A',
+    '1ro Secundaria A',
+    '2do Secundaria A',
+    '3ro Secundaria A',
+    '4to Secundaria A',
+    '5to Secundaria A',
+    '6to Secundaria A',
+  ],
+  activo: true,
+};
+
+function readSchoolParam(): string {
+  try {
+    return new URLSearchParams(window.location.search).get('c')?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+interface StaffSession {
+  school: Colegio;
+  role: StaffRole;
+  initialTab: StaffTab;
+  returnSubPage: SchoolSubPage;
+}
 
 function AgendaApp() {
-  const [view, setView] = useState<AppView>('select-school');
-  const [colegios, setColegios] = useState<Colegio[]>([]);
-  const [loadingSchools, setLoadingSchools] = useState(true);
-  const [schoolsError, setSchoolsError] = useState<string | null>(null);
-  const [selectedSchool, setSelectedSchool] = useState<Colegio | null>(null);
+  const [view, setView] = useState<AppView>('parent');
+  const [subPage, setSubPage] = useState<SchoolSubPage>('home');
+  const [loading, setLoading] = useState(true);
+  const [selectedSchool, setSelectedSchool] = useState<Colegio>(DEMO_SCHOOL);
   const [adConfig, setAdConfig] = useState<GlobalAdConfig>({ ...DEFAULT_AD_CONFIG });
 
-  const [showStaffPinModal, setShowStaffPinModal] = useState(false);
-  const [staffSession, setStaffSession] = useState<{ school: Colegio; role: StaffRole } | null>(null);
+  const [pinPrompt, setPinPrompt] = useState<PinPromptConfig | null>(null);
+  const [staffSession, setStaffSession] = useState<StaffSession | null>(null);
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
@@ -38,45 +79,48 @@ function AgendaApp() {
     }
   }, []);
 
-  const loadBootstrapData = useCallback(async (triggerSplashIfSaved: boolean) => {
-    setLoadingSchools(true);
-    setSchoolsError(null);
-    const forceRefresh = !triggerSplashIfSaved;
+  const loadBootstrapData = useCallback(async (isInitialBoot: boolean) => {
+    if (isInitialBoot) {
+      setLoading(true);
+    }
+    const forceRefresh = !isInitialBoot;
+    const schoolParam = readSchoolParam();
+
     try {
-      const [activeSchools, globalAds] = await Promise.all([
-        listColegios(true, forceRefresh),
-        getGlobalAdConfig(forceRefresh),
-      ]);
-      setColegios(activeSchools);
+      const globalAds = await getGlobalAdConfig(true);
       setAdConfig(globalAds);
 
-      if (triggerSplashIfSaved) {
-        const savedId = window.localStorage.getItem(STORAGE_SCHOOL_KEY);
-        const match = savedId ? activeSchools.find((c) => c.id === savedId) : null;
-        if (match) {
-          setSelectedSchool(match);
-          setView('splash');
-        } else {
-          if (savedId) window.localStorage.removeItem(STORAGE_SCHOOL_KEY);
-          setView('select-school');
-        }
-      } else if (selectedSchool) {
-        const refreshed = activeSchools.find((c) => c.id === selectedSchool.id);
-        if (refreshed) {
-          setSelectedSchool(refreshed);
-        } else {
-          window.localStorage.removeItem(STORAGE_SCHOOL_KEY);
-          setSelectedSchool(null);
-          setView('select-school');
+      if (schoolParam) {
+        const directSchool = await getColegioById(schoolParam, forceRefresh);
+        if (directSchool && directSchool.activo) {
+          setSelectedSchool(directSchool);
+          if (isInitialBoot) {
+            setSubPage('home');
+            setView('splash');
+          }
+          return;
         }
       }
+
+      // Sin parámetro ?c= (o enlace inexistente/pausado): cargar automáticamente el primer colegio activo o demo
+      const activeSchools = await listColegios(true, forceRefresh);
+      const fallbackSchool = activeSchools[0] || DEMO_SCHOOL;
+      setSelectedSchool(fallbackSchool);
+      if (isInitialBoot) {
+        setSubPage('home');
+        setView('splash');
+      }
     } catch {
-      setSchoolsError('Error de conexión.');
+      setSelectedSchool(DEMO_SCHOOL);
+      if (isInitialBoot) {
+        setSubPage('home');
+        setView('splash');
+      }
     } finally {
-      setLoadingSchools(false);
+      setLoading(false);
       setInitialized(true);
     }
-  }, [selectedSchool]);
+  }, []);
 
   useEffect(() => {
     if (!initialized) {
@@ -84,44 +128,41 @@ function AgendaApp() {
     }
   }, [initialized, loadBootstrapData]);
 
-  const handleSelectSchool = (school: Colegio) => {
-    window.localStorage.setItem(STORAGE_SCHOOL_KEY, school.id);
-    setSelectedSchool(school);
-    setView('splash');
-  };
-
-  const handleChangeSchool = () => {
-    window.localStorage.removeItem(STORAGE_SCHOOL_KEY);
-    setSelectedSchool(null);
-    setView('select-school');
-  };
-
   const handleStaffSuccess = (school: Colegio, role: StaffRole) => {
-    setShowStaffPinModal(false);
-    setStaffSession({ school, role });
+    const prompt = pinPrompt;
+    setPinPrompt(null);
+    setStaffSession({
+      school,
+      role,
+      initialTab: prompt?.targetTab || 'comunicados',
+      returnSubPage: prompt?.returnSubPage || 'home',
+    });
     setView('staff-panel');
   };
 
   const handleExitAdmin = () => {
-    if (selectedSchool) {
-      setView('parent');
-    } else {
-      setView('select-school');
-    }
+    void loadBootstrapData(false);
+    setView('parent');
   };
 
   const handleExitStaff = () => {
+    const returnTo = staffSession?.returnSubPage || 'home';
     setStaffSession(null);
-    if (selectedSchool) {
-      setView('parent');
-    } else {
-      setView('select-school');
-    }
+    setSubPage(returnTo);
+    setView('parent');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 text-white">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <>
-      {view === 'splash' && selectedSchool && (
+      {view === 'splash' && (
         <SplashScreen
           school={selectedSchool}
           adConfig={adConfig}
@@ -129,23 +170,13 @@ function AgendaApp() {
         />
       )}
 
-      {view === 'select-school' && (
-        <SchoolSelector
-          colegios={colegios}
-          loading={loadingSchools}
-          error={schoolsError}
-          onSelectSchool={handleSelectSchool}
-          onOpenStaffAccess={() => setShowStaffPinModal(true)}
-          onOpenAdminAccess={() => setView('admin-panel')}
-        />
-      )}
-
-      {view === 'parent' && selectedSchool && (
+      {view === 'parent' && (
         <ParentPortal
           school={selectedSchool}
           adConfig={adConfig}
-          onChangeSchool={handleChangeSchool}
-          onOpenStaffAccess={() => setShowStaffPinModal(true)}
+          subPage={subPage}
+          onChangeSubPage={setSubPage}
+          onRequestStaffPin={(config) => setPinPrompt(config)}
           onOpenAdminAccess={() => setView('admin-panel')}
         />
       )}
@@ -154,6 +185,7 @@ function AgendaApp() {
         <StaffPanel
           school={staffSession.school}
           role={staffSession.role}
+          initialTab={staffSession.initialTab}
           onExit={handleExitStaff}
         />
       )}
@@ -162,15 +194,19 @@ function AgendaApp() {
         <AdminMasterPanel
           onExit={handleExitAdmin}
           onDataChanged={() => void loadBootstrapData(false)}
+          onAdsUpdated={(updated) => setAdConfig(updated)}
         />
       )}
 
-      {showStaffPinModal && (
+      {pinPrompt && (
         <StaffPinModal
-          colegios={colegios}
-          initialSchoolId={selectedSchool?.id || null}
+          school={selectedSchool}
+          allowedRoles={pinPrompt.allowedRoles}
+          title={pinPrompt.title}
+          subtitle={pinPrompt.subtitle}
+          accent={pinPrompt.accent}
           onSuccess={handleStaffSuccess}
-          onClose={() => setShowStaffPinModal(false)}
+          onClose={() => setPinPrompt(null)}
         />
       )}
 
