@@ -10,13 +10,13 @@ import {
   X,
 } from 'lucide-react';
 import { createLicencia } from '../services/firestoreService';
-import type { Colegio, GlobalAdConfig, LeaveDays, LeaveReason } from '../types';
+import type { Colegio, LeaveDays, LeaveReason } from '../types';
 import { compressImageToJpegBase64 } from '../utils/media';
 import { PromoCard } from './PromoCard';
 
 interface LicenciasPageProps {
   school: Colegio;
-  adConfig: GlobalAdConfig;
+  gestion?: string;
   onBack: () => void;
   onOpenStaffLicenses: () => void;
 }
@@ -30,7 +30,7 @@ const DAYS_OPTIONS: { value: LeaveDays; label: string }[] = [
 
 export const LicenciasPage: React.FC<LicenciasPageProps> = ({
   school,
-  adConfig,
+  gestion,
   onBack,
   onOpenStaffLicenses,
 }) => {
@@ -118,7 +118,7 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
           <button
             type="button"
             onClick={onOpenStaffLicenses}
-            className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-orange-50 border border-orange-200/80 text-[11px] font-bold text-orange-700 hover:bg-orange-100 cursor-pointer shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-[#107C55] hover:bg-emerald-100 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Ver Licencias (Personal)</span>
@@ -135,7 +135,7 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
             <h1 className="mt-5 font-display text-xl font-extrabold text-slate-900">
               Licencia enviada correctamente
             </h1>
-            <PromoCard adConfig={adConfig} variant="post-action" />
+            <PromoCard school={school} variant="post-action" />
             <button
               type="button"
               onClick={onBack}
@@ -146,16 +146,16 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
           </div>
         ) : (
           <div className="rounded-3xl bg-white shadow-sm border border-slate-200/80 overflow-hidden">
-            <div className="bg-gradient-to-r from-[#EA580C] to-[#F97316] px-5 py-5 text-white flex items-center gap-3.5">
-              <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+            <div className="bg-[#107C55] px-5 py-5 text-white flex items-center gap-3.5">
+              <div className="h-12 w-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
                 <FileText className="h-6 w-6" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <h1 className="font-display text-lg font-extrabold leading-tight">
                   Pedir Licencia
                 </h1>
-                <p className="text-xs font-medium text-orange-50 truncate">
-                  {school.nombre}
+                <p className="text-xs font-medium text-emerald-50 truncate">
+                  {school.nombre} {gestion ? `· ${gestion}` : ''}
                 </p>
               </div>
             </div>
@@ -216,8 +216,8 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
                       onClick={() => setMotivo(r)}
                       className={`min-h-[46px] px-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                         motivo === r
-                          ? 'bg-[#EA580C] text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-orange-50'
+                          ? 'bg-[#107C55] text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'
                       }`}
                     >
                       {r === 'Asunto Familiar' ? 'Familiar' : r}
@@ -236,8 +236,8 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
                       onClick={() => setDias(opt.value)}
                       className={`min-h-[46px] px-2 rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                         dias === opt.value
-                          ? 'bg-[#EA580C] text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-orange-50'
+                          ? 'bg-[#107C55] text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'
                       }`}
                     >
                       {opt.label}
@@ -362,7 +362,7 @@ export const LicenciasPage: React.FC<LicenciasPageProps> = ({
               <button
                 type="submit"
                 disabled={submitting || compressing}
-                className="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white text-sm font-bold shadow-lg shadow-orange-600/25 hover:brightness-105 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-[52px] rounded-2xl bg-[#107C55] hover:bg-[#0D6A48] text-white text-sm font-bold shadow-md disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{submitting ? 'Enviando...' : 'Enviar solicitud'}</span>

@@ -55,6 +55,7 @@ service cloud.firestore {
           'activo', 'splashImagen', 'splashTexto', 'splashUrl',
           'bannerImagen', 'bannerTitulo', 'bannerSubtitulo', 'bannerUrl',
           'bannerInferiorImagen', 'bannerInferiorTitulo', 'bannerInferiorSubtitulo', 'bannerInferiorUrl',
+          'gestion', 'qrActivo',
           'updatedAt'
         ]) &&
         data.activo is bool &&
@@ -69,18 +70,36 @@ service cloud.firestore {
         (!('bannerInferiorTitulo' in data) || (data.bannerInferiorTitulo is string && data.bannerInferiorTitulo.size() <= 120)) &&
         (!('bannerInferiorSubtitulo' in data) || (data.bannerInferiorSubtitulo is string && data.bannerInferiorSubtitulo.size() <= 200)) &&
         (!('bannerInferiorUrl' in data) || (data.bannerInferiorUrl is string && data.bannerInferiorUrl.size() <= 500)) &&
+        (!('gestion' in data) || (data.gestion is string && data.gestion.size() <= 40)) &&
+        (!('qrActivo' in data) || (data.qrActivo is bool)) &&
         data.updatedAt is timestamp;
     }
 
     function isValidColegio(data) {
       return data.keys().hasAll(['nombre', 'ciudad', 'escudo', 'cursos', 'activo', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['nombre', 'ciudad', 'escudo', 'cursos', 'activo', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'nombre', 'ciudad', 'escudo', 'cursos', 'activo', 'gestion', 'qrActivo',
+          'publicidadActiva',
+          'bannerSuperiorImagen', 'bannerSuperiorUrl',
+          'bannerInferiorImagen', 'bannerInferiorUrl',
+          'legacyId', 'migradoA',
+          'createdAt', 'updatedAt'
+        ]) &&
         data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 120 &&
         data.ciudad is string && data.ciudad.size() <= 80 &&
         data.escudo is string && data.escudo.size() <= 180000 &&
         data.cursos is list && data.cursos.size() <= 40 &&
         (data.cursos.size() == 0 || data.cursos[0] is string) &&
         data.activo is bool &&
+        (!('gestion' in data) || (data.gestion is string && data.gestion.size() <= 40)) &&
+        (!('qrActivo' in data) || (data.qrActivo is bool)) &&
+        (!('publicidadActiva' in data) || (data.publicidadActiva is bool)) &&
+        (!('bannerSuperiorImagen' in data) || (data.bannerSuperiorImagen is string && data.bannerSuperiorImagen.size() <= 250000)) &&
+        (!('bannerSuperiorUrl' in data) || (data.bannerSuperiorUrl is string && data.bannerSuperiorUrl.size() <= 500)) &&
+        (!('bannerInferiorImagen' in data) || (data.bannerInferiorImagen is string && data.bannerInferiorImagen.size() <= 250000)) &&
+        (!('bannerInferiorUrl' in data) || (data.bannerInferiorUrl is string && data.bannerInferiorUrl.size() <= 500)) &&
+        (!('legacyId' in data) || (data.legacyId is string && data.legacyId.size() <= 128)) &&
+        (!('migradoA' in data) || (data.migradoA is string && data.migradoA.size() <= 128)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -181,6 +200,34 @@ service cloud.firestore {
         allow get: if isValidId(colegioId) && schoolExists(colegioId);
         allow create: if isValidId(colegioId) && schoolExists(colegioId) && isValidColegioPines(incoming()) && incoming().updatedAt == request.time;
         allow update: if isValidId(colegioId) && isValidColegioPines(incoming()) && incoming().updatedAt == request.time;
+        allow delete: if isValidId(colegioId) && isAdmin();
+      }
+
+      // 4b. Per-school banner carousel slots (superior / inferior, up to 5 slides each)
+      match /publicidad/{slot} {
+        allow get: if isValidId(colegioId) && slot in ['superior', 'inferior'];
+        allow list: if isValidId(colegioId);
+        allow create: if isValidId(colegioId) && slot in ['superior', 'inferior'] &&
+          schoolExists(colegioId) &&
+          incoming().keys().hasAll(['items', 'updatedAt']) &&
+          incoming().keys().hasOnly(['items', 'updatedAt']) &&
+          incoming().items is list && incoming().items.size() <= 5 &&
+          (incoming().items.size() < 1 || (incoming().items[0] is map && incoming().items[0].keys().hasAll(['imagen', 'url']) && incoming().items[0].keys().hasOnly(['imagen', 'url']) && incoming().items[0].imagen is string && incoming().items[0].imagen.size() <= 130000 && incoming().items[0].url is string && incoming().items[0].url.size() <= 500)) &&
+          (incoming().items.size() < 2 || (incoming().items[1] is map && incoming().items[1].keys().hasAll(['imagen', 'url']) && incoming().items[1].keys().hasOnly(['imagen', 'url']) && incoming().items[1].imagen is string && incoming().items[1].imagen.size() <= 130000 && incoming().items[1].url is string && incoming().items[1].url.size() <= 500)) &&
+          (incoming().items.size() < 3 || (incoming().items[2] is map && incoming().items[2].keys().hasAll(['imagen', 'url']) && incoming().items[2].keys().hasOnly(['imagen', 'url']) && incoming().items[2].imagen is string && incoming().items[2].imagen.size() <= 130000 && incoming().items[2].url is string && incoming().items[2].url.size() <= 500)) &&
+          (incoming().items.size() < 4 || (incoming().items[3] is map && incoming().items[3].keys().hasAll(['imagen', 'url']) && incoming().items[3].keys().hasOnly(['imagen', 'url']) && incoming().items[3].imagen is string && incoming().items[3].imagen.size() <= 130000 && incoming().items[3].url is string && incoming().items[3].url.size() <= 500)) &&
+          (incoming().items.size() < 5 || (incoming().items[4] is map && incoming().items[4].keys().hasAll(['imagen', 'url']) && incoming().items[4].keys().hasOnly(['imagen', 'url']) && incoming().items[4].imagen is string && incoming().items[4].imagen.size() <= 130000 && incoming().items[4].url is string && incoming().items[4].url.size() <= 500)) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(colegioId) && slot in ['superior', 'inferior'] &&
+          incoming().keys().hasAll(['items', 'updatedAt']) &&
+          incoming().keys().hasOnly(['items', 'updatedAt']) &&
+          incoming().items is list && incoming().items.size() <= 5 &&
+          (incoming().items.size() < 1 || (incoming().items[0] is map && incoming().items[0].keys().hasAll(['imagen', 'url']) && incoming().items[0].keys().hasOnly(['imagen', 'url']) && incoming().items[0].imagen is string && incoming().items[0].imagen.size() <= 130000 && incoming().items[0].url is string && incoming().items[0].url.size() <= 500)) &&
+          (incoming().items.size() < 2 || (incoming().items[1] is map && incoming().items[1].keys().hasAll(['imagen', 'url']) && incoming().items[1].keys().hasOnly(['imagen', 'url']) && incoming().items[1].imagen is string && incoming().items[1].imagen.size() <= 130000 && incoming().items[1].url is string && incoming().items[1].url.size() <= 500)) &&
+          (incoming().items.size() < 3 || (incoming().items[2] is map && incoming().items[2].keys().hasAll(['imagen', 'url']) && incoming().items[2].keys().hasOnly(['imagen', 'url']) && incoming().items[2].imagen is string && incoming().items[2].imagen.size() <= 130000 && incoming().items[2].url is string && incoming().items[2].url.size() <= 500)) &&
+          (incoming().items.size() < 4 || (incoming().items[3] is map && incoming().items[3].keys().hasAll(['imagen', 'url']) && incoming().items[3].keys().hasOnly(['imagen', 'url']) && incoming().items[3].imagen is string && incoming().items[3].imagen.size() <= 130000 && incoming().items[3].url is string && incoming().items[3].url.size() <= 500)) &&
+          (incoming().items.size() < 5 || (incoming().items[4] is map && incoming().items[4].keys().hasAll(['imagen', 'url']) && incoming().items[4].keys().hasOnly(['imagen', 'url']) && incoming().items[4].imagen is string && incoming().items[4].imagen.size() <= 130000 && incoming().items[4].url is string && incoming().items[4].url.size() <= 500)) &&
+          incoming().updatedAt == request.time;
         allow delete: if isValidId(colegioId) && isAdmin();
       }
 

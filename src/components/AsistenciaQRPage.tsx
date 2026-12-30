@@ -2,12 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { ArrowLeft, Camera, CheckCircle2, FileSpreadsheet, Loader2, QrCode } from 'lucide-react';
 import { createAsistencia } from '../services/firestoreService';
-import type { Colegio, GlobalAdConfig } from '../types';
+import type { Colegio } from '../types';
 import { PromoCard } from './PromoCard';
 
 interface AsistenciaQRPageProps {
   school: Colegio;
-  adConfig: GlobalAdConfig;
   onBack: () => void;
   onOpenQrReport: () => void;
 }
@@ -16,7 +15,6 @@ type Step = 'scan' | 'form' | 'success';
 
 export const AsistenciaQRPage: React.FC<AsistenciaQRPageProps> = ({
   school,
-  adConfig,
   onBack,
   onOpenQrReport,
 }) => {
@@ -182,7 +180,7 @@ export const AsistenciaQRPage: React.FC<AsistenciaQRPageProps> = ({
                 minute: '2-digit',
               }).format(new Date())}
             </p>
-            <PromoCard adConfig={adConfig} variant="post-action" />
+            <PromoCard school={school} variant="post-action" />
             <button
               type="button"
               onClick={() => void handleBack()}

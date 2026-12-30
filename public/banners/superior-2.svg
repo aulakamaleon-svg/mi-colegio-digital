@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" width="800" height="250" role="img" aria-label="Banner superior de muestra 2">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#107C55" />
+      <stop offset="60%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#0F294A" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="250" fill="url(#bg2)" />
+  <circle cx="80" cy="240" r="130" fill="#FFFFFF" fill-opacity="0.07" />
+  <circle cx="695" cy="125" r="105" fill="#D97706" fill-opacity="0.22" />
+  <rect x="44" y="54" width="138" height="32" rx="8" fill="#FFFFFF" fill-opacity="0.2" />
+  <text x="113" y="75" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF" letter-spacing="0.8">GESTIÓN 2026</text>
+  <text x="44" y="132" font-family="system-ui, -apple-system, sans-serif" font-size="38" font-weight="900" fill="#FFFFFF">Actividades y Talleres</text>
+  <text x="44" y="172" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#D1FAE5">Banner de muestra 2 · Carrusel automático activo</text>
+  <rect x="615" y="78" width="136" height="94" rx="22" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="2" />
+  <circle cx="683" cy="116" r="16" fill="none" stroke="#FBBF24" stroke-width="4" />
+  <path d="M660 152c6-12 14-18 23-18s17 6 23 18" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+</svg>

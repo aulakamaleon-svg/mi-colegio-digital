@@ -1,5 +1,4 @@
 import React from 'react';
-import { GraduationCap } from 'lucide-react';
 
 interface SchoolCrestProps {
   src?: string;
@@ -13,13 +12,6 @@ const sizeClasses: Record<NonNullable<SchoolCrestProps['size']>, string> = {
   md: 'h-12 w-12 rounded-2xl text-base',
   lg: 'h-16 w-16 rounded-2xl text-xl',
   xl: 'h-28 w-28 rounded-3xl text-3xl',
-};
-
-const iconSizes: Record<NonNullable<SchoolCrestProps['size']>, string> = {
-  sm: 'h-5 w-5',
-  md: 'h-6 w-6',
-  lg: 'h-8 w-8',
-  xl: 'h-12 w-12',
 };
 
 export const SchoolCrest: React.FC<SchoolCrestProps> = ({
@@ -52,10 +44,14 @@ export const SchoolCrest: React.FC<SchoolCrestProps> = ({
 
   return (
     <div
-      className={`shrink-0 bg-gradient-to-br from-blue-600 to-violet-600 text-white flex items-center justify-center font-display font-bold shadow-md shadow-indigo-600/20 ${sizeClasses[size]} ${className}`}
-      aria-label={`Escudo de ${name}`}
+      className={`shrink-0 overflow-hidden shadow-md shadow-slate-900/15 ring-1 ring-slate-900/5 ${sizeClasses[size]} ${className}`}
+      aria-label={`Logotipo oficial de Mi Colegio Digital`}
     >
-      <GraduationCap className={iconSizes[size]} aria-hidden="true" />
+      <img
+        src="/logo-colegio-digital.png"
+        alt="Mi Colegio Digital"
+        className="h-full w-full object-cover block"
+      />
     </div>
   );
 };

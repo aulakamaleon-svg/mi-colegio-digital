@@ -5,6 +5,33 @@ export type NoticeIssuer = 'direccion' | 'junta';
 export type LeaveReason = 'Salud' | 'Viaje' | 'Asunto Familiar';
 export type LeaveDays = '1' | '2' | '3+';
 
+export interface BannerSlide {
+  imagen: string;
+  url: string;
+}
+
+export interface ColegioBanners {
+  superior: BannerSlide[];
+  inferior: BannerSlide[];
+}
+
+export const BANNER_SLOT_COUNT = 5;
+
+export function createEmptyBannerSlots(): BannerSlide[] {
+  return Array.from({ length: BANNER_SLOT_COUNT }, () => ({ imagen: '', url: '' }));
+}
+
+export const DEFAULT_SAMPLE_BANNERS: ColegioBanners = {
+  superior: [
+    { imagen: '/banners/superior-1.svg', url: '' },
+    { imagen: '/banners/superior-2.svg', url: '' },
+  ],
+  inferior: [
+    { imagen: '/banners/inferior-1.svg', url: '' },
+    { imagen: '/banners/inferior-2.svg', url: '' },
+  ],
+};
+
 export interface Colegio {
   id: string;
   nombre: string;
@@ -12,6 +39,17 @@ export interface Colegio {
   escudo: string;
   cursos: string[];
   activo: boolean;
+  gestion?: string;
+  qrActivo?: boolean;
+  publicidadActiva?: boolean;
+  bannerSuperiorImagen?: string;
+  bannerSuperiorUrl?: string;
+  bannerInferiorImagen?: string;
+  bannerInferiorUrl?: string;
+  bannersSuperior?: BannerSlide[];
+  bannersInferior?: BannerSlide[];
+  legacyId?: string;
+  migradoA?: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -39,6 +77,8 @@ export interface GlobalAdConfig {
   bannerInferiorTitulo: string;
   bannerInferiorSubtitulo: string;
   bannerInferiorUrl: string;
+  gestion: string;
+  qrActivo: boolean;
   updatedAt?: Timestamp | null;
 }
 
@@ -99,4 +139,6 @@ export const DEFAULT_AD_CONFIG: GlobalAdConfig = {
   bannerInferiorTitulo: '',
   bannerInferiorSubtitulo: '',
   bannerInferiorUrl: '',
+  gestion: 'Gestión 2026',
+  qrActivo: false,
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Loader2, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2, X } from 'lucide-react';
 import { verifyStaffPin } from '../services/firestoreService';
 import type { Colegio, StaffRole } from '../types';
 
@@ -18,24 +18,24 @@ const ACCENT_STYLES: Record<
   { icon: string; input: string; button: string }
 > = {
   blue: {
-    icon: 'bg-gradient-to-br from-blue-600 to-blue-700 shadow-blue-600/20',
-    input: 'border-blue-200 bg-blue-50/40 focus:ring-blue-500/30 focus:border-blue-500',
-    button: 'bg-gradient-to-r from-blue-600 to-blue-700 shadow-blue-600/25',
+    icon: 'bg-[#0F294A] shadow-slate-900/20',
+    input: 'border-slate-300 bg-slate-50 focus:ring-[#0F294A]/25 focus:border-[#0F294A]',
+    button: 'bg-[#0F294A] hover:bg-[#173A66] shadow-slate-900/20',
   },
   orange: {
-    icon: 'bg-gradient-to-br from-[#EA580C] to-[#F97316] shadow-orange-600/20',
-    input: 'border-orange-200 bg-orange-50/40 focus:ring-orange-500/30 focus:border-orange-500',
-    button: 'bg-gradient-to-r from-[#EA580C] to-[#F97316] shadow-orange-600/25',
+    icon: 'bg-[#D97706] shadow-amber-900/20',
+    input: 'border-amber-200 bg-amber-50/40 focus:ring-amber-500/30 focus:border-[#D97706]',
+    button: 'bg-[#D97706] hover:bg-[#B45309] shadow-amber-900/20',
   },
   emerald: {
-    icon: 'bg-gradient-to-br from-[#059669] to-[#10B981] shadow-emerald-600/20',
-    input: 'border-emerald-200 bg-emerald-50/40 focus:ring-emerald-500/30 focus:border-emerald-500',
-    button: 'bg-gradient-to-r from-[#059669] to-[#10B981] shadow-emerald-600/25',
+    icon: 'bg-[#107C55] shadow-emerald-900/20',
+    input: 'border-emerald-200 bg-emerald-50/40 focus:ring-emerald-500/30 focus:border-[#107C55]',
+    button: 'bg-[#107C55] hover:bg-[#0D6A48] shadow-emerald-900/20',
   },
   purple: {
-    icon: 'bg-gradient-to-br from-indigo-600 to-purple-600 shadow-purple-600/20',
-    input: 'border-purple-200 bg-purple-50/40 focus:ring-purple-500/30 focus:border-purple-500',
-    button: 'bg-gradient-to-r from-indigo-600 to-purple-600 shadow-purple-600/25',
+    icon: 'bg-[#0F294A] shadow-slate-900/20',
+    input: 'border-slate-300 bg-slate-50 focus:ring-[#0F294A]/25 focus:border-[#0F294A]',
+    button: 'bg-[#0F294A] hover:bg-[#173A66] shadow-slate-900/20',
   },
 };
 
@@ -48,7 +48,8 @@ export const StaffPinModal: React.FC<StaffPinModalProps> = ({
   onSuccess,
   onClose,
 }) => {
-  const [pin, setPin] = useState('');
+  const [clave, setClave] = useState('');
+  const [showClave, setShowClave] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const styles = ACCENT_STYLES[accent];
@@ -57,20 +58,21 @@ export const StaffPinModal: React.FC<StaffPinModalProps> = ({
     e.preventDefault();
     setError(null);
 
-    if (!/^\d{5}$/.test(pin)) {
-      setError('Ingresa 5 dígitos.');
+    const clean = clave.trim();
+    if (!/^[A-Za-z0-9]{5,24}$/.test(clean)) {
+      setError('Ingresa una clave alfanumérica válida (mayúsculas, minúsculas y números).');
       return;
     }
 
     setChecking(true);
     try {
-      const role = await verifyStaffPin(school.id, pin);
+      const role = await verifyStaffPin(school.id, clean);
       if (!role) {
-        setError('PIN incorrecto.');
+        setError('Clave incorrecta.');
         return;
       }
       if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
-        setError('Este PIN no tiene permiso para esta sección.');
+        setError('Esta clave no tiene permiso para esta sección.');
         return;
       }
       onSuccess(school, role);
@@ -101,7 +103,7 @@ export const StaffPinModal: React.FC<StaffPinModalProps> = ({
             <div className="min-w-0">
               <h2
                 id="staff-pin-title"
-                className="font-display text-lg font-extrabold text-slate-900 leading-tight"
+                className="font-display text-lg font-extrabold text-[#0F294A] leading-tight"
               >
                 {title}
               </h2>
@@ -123,20 +125,34 @@ export const StaffPinModal: React.FC<StaffPinModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              PIN (5 dígitos)
+              Clave de acceso alfanumérica
             </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              pattern="\d{5}"
-              maxLength={5}
-              autoFocus
-              required
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 5))}
-              placeholder="•••••"
-              className={`w-full min-h-[52px] px-4 rounded-xl border text-center text-xl font-bold tracking-[0.5em] text-slate-900 tabular-nums focus:outline-none focus:ring-2 ${styles.input}`}
-            />
+            <div className="relative">
+              <input
+                type={showClave ? 'text' : 'password'}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={24}
+                autoFocus
+                required
+                value={clave}
+                onChange={(e) => setClave(e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 24))}
+                placeholder="Ej. Col2026X"
+                className={`w-full min-h-[52px] pl-4 pr-12 rounded-xl border text-center font-mono text-base font-bold tracking-wider text-slate-900 focus:outline-none focus:ring-2 ${styles.input}`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowClave((v) => !v)}
+                aria-label={showClave ? 'Ocultar clave' : 'Mostrar clave'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                {showClave ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 text-center">
+              Combina letras mayúsculas, minúsculas y números
+            </p>
           </div>
 
           {error && (
@@ -147,8 +163,8 @@ export const StaffPinModal: React.FC<StaffPinModalProps> = ({
 
           <button
             type="submit"
-            disabled={checking || pin.length !== 5}
-            className={`w-full min-h-[52px] rounded-2xl text-white text-sm font-bold shadow-lg hover:brightness-105 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer ${styles.button}`}
+            disabled={checking || clave.trim().length < 5}
+            className={`w-full min-h-[52px] rounded-2xl text-white text-sm font-bold shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer ${styles.button}`}
           >
             {checking && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>{checking ? 'Verificando...' : 'Ingresar'}</span>

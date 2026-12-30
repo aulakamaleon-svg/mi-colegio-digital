@@ -11,12 +11,14 @@ import { testConnection } from './firebase';
 import { isFirebaseConfigured } from './firebaseConfig';
 import {
   DEMO_SCHOOL_ID,
+  getColegioBanners,
   getColegioById,
   getGlobalAdConfig,
   listColegios,
 } from './services/firestoreService';
 import {
   DEFAULT_AD_CONFIG,
+  DEFAULT_SAMPLE_BANNERS,
   type AppView,
   type Colegio,
   type GlobalAdConfig,
@@ -45,11 +47,16 @@ const DEMO_SCHOOL: Colegio = {
     '6to Secundaria A',
   ],
   activo: true,
+  publicidadActiva: true,
+  bannersSuperior: DEFAULT_SAMPLE_BANNERS.superior,
+  bannersInferior: DEFAULT_SAMPLE_BANNERS.inferior,
 };
 
 function readSchoolParam(): string {
   try {
-    return new URLSearchParams(window.location.search).get('c')?.trim() || '';
+    if (typeof window === 'undefined' || !window.location?.search) return '';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('colegio')?.trim() || params.get('c')?.trim() || '';
   } catch {
     return '';
   }
@@ -90,10 +97,40 @@ function AgendaApp() {
       const globalAds = await getGlobalAdConfig(true);
       setAdConfig(globalAds);
 
+      const attachBanners = async (school: Colegio): Promise<Colegio> => {
+        try {
+          const banners = await getColegioBanners(school.id, school, true);
+          return {
+            ...school,
+            cursos: Array.isArray(school.cursos) ? school.cursos : [],
+            bannersSuperior: Array.isArray(banners?.superior) ? banners.superior : [],
+            bannersInferior: Array.isArray(banners?.inferior) ? banners.inferior : [],
+          };
+        } catch {
+          return {
+            ...school,
+            cursos: Array.isArray(school.cursos) ? school.cursos : [],
+            bannersSuperior: Array.isArray(school.bannersSuperior)
+              ? school.bannersSuperior
+              : DEFAULT_SAMPLE_BANNERS.superior,
+            bannersInferior: Array.isArray(school.bannersInferior)
+              ? school.bannersInferior
+              : DEFAULT_SAMPLE_BANNERS.inferior,
+          };
+        }
+      };
+
       if (schoolParam) {
-        const directSchool = await getColegioById(schoolParam, forceRefresh);
+        const directSchool = await getColegioById(schoolParam, true);
         if (directSchool && directSchool.activo) {
-          setSelectedSchool(directSchool);
+          if (directSchool.id !== schoolParam) {
+            try {
+              window.history?.replaceState(null, '', `/?colegio=${directSchool.id}`);
+            } catch {
+              // Ignore history errors in restricted frames
+            }
+          }
+          setSelectedSchool(await attachBanners(directSchool));
           if (isInitialBoot) {
             setSubPage('home');
             setView('splash');
@@ -102,10 +139,10 @@ function AgendaApp() {
         }
       }
 
-      // Sin parámetro ?c= (o enlace inexistente/pausado): cargar automáticamente el primer colegio activo o demo
+      // Sin parámetro ?colegio= (o enlace inexistente/pausado): cargar automáticamente el primer colegio activo o demo
       const activeSchools = await listColegios(true, forceRefresh);
-      const fallbackSchool = activeSchools[0] || DEMO_SCHOOL;
-      setSelectedSchool(fallbackSchool);
+      const fallbackSchool = activeSchools?.[0] || DEMO_SCHOOL;
+      setSelectedSchool(await attachBanners(fallbackSchool));
       if (isInitialBoot) {
         setSubPage('home');
         setView('splash');
@@ -154,7 +191,7 @@ function AgendaApp() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 text-white">
+      <div className="min-h-screen flex items-center justify-center bg-[#0F294A] text-white">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );

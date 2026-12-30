@@ -1,5 +1,14 @@
 import React from 'react';
-import { Building2, FileText, QrCode, ShieldCheck, Users } from 'lucide-react';
+import {
+  Building2,
+  CalendarDays,
+  ChevronRight,
+  FileText,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import type { Colegio, GlobalAdConfig, SchoolSubPage, StaffRole, StaffTab } from '../types';
 import { AsistenciaQRPage } from './AsistenciaQRPage';
 import { ComunicadosPage } from './ComunicadosPage';
@@ -34,18 +43,23 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
   onRequestStaffPin,
   onOpenAdminAccess,
 }) => {
+  // Gestión escolar global para toda la plataforma
+  const effectiveGestion = adConfig.gestion?.trim() || 'Gestión 2026';
+  // Asistencia QR inactiva por defecto, activable individualmente por colegio desde Admin Master
+  const qrEnabled = Boolean(school.qrActivo);
+
   if (subPage === 'licencias') {
     return (
       <LicenciasPage
         school={school}
-        adConfig={adConfig}
+        gestion={effectiveGestion}
         onBack={() => onChangeSubPage('home')}
         onOpenStaffLicenses={() =>
           onRequestStaffPin({
             allowedRoles: ['profesores', 'direccion'],
             title: 'Ver Licencias',
             subtitle: 'Profesores o Dirección',
-            accent: 'orange',
+            accent: 'emerald',
             targetTab: 'licencias',
             returnSubPage: 'licencias',
           })
@@ -54,11 +68,10 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
     );
   }
 
-  if (subPage === 'asistencia') {
+  if (subPage === 'asistencia' && qrEnabled) {
     return (
       <AsistenciaQRPage
         school={school}
-        adConfig={adConfig}
         onBack={() => onChangeSubPage('home')}
         onOpenQrReport={() =>
           onRequestStaffPin({
@@ -79,12 +92,13 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
       <ComunicadosPage
         school={school}
         issuer="direccion"
+        gestion={effectiveGestion}
         onBack={() => onChangeSubPage('home')}
         onOpenPublish={() =>
           onRequestStaffPin({
             allowedRoles: ['direccion'],
             title: 'Publicar Comunicado',
-            subtitle: 'PIN de Dirección',
+            subtitle: 'Clave de Dirección',
             accent: 'blue',
             targetTab: 'comunicados',
             returnSubPage: 'direccion',
@@ -99,13 +113,14 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
       <ComunicadosPage
         school={school}
         issuer="junta"
+        gestion={effectiveGestion}
         onBack={() => onChangeSubPage('home')}
         onOpenPublish={() =>
           onRequestStaffPin({
             allowedRoles: ['junta'],
             title: 'Publicar Comunicado',
-            subtitle: 'PIN de Junta Escolar',
-            accent: 'purple',
+            subtitle: 'Clave de Junta Escolar',
+            accent: 'orange',
             targetTab: 'comunicados',
             returnSubPage: 'junta',
           })
@@ -116,119 +131,170 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
-      <main className="flex-1 w-full max-w-md mx-auto px-4 pt-6 pb-6 flex flex-col justify-center space-y-4">
-        {/* 1. Cabecera Centrada */}
-        <header className="flex flex-col items-center text-center pb-1">
-          <SchoolCrest
-            src={school.escudo}
-            name={school.nombre}
-            size="lg"
-            className="h-20 w-20 rounded-2xl shadow-md ring-slate-200/80"
-          />
-          <h1 className="mt-3 font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight text-slate-900 text-balance leading-tight">
-            {school.nombre}
-          </h1>
-          {school.ciudad && (
-            <p className="mt-0.5 text-xs font-medium text-slate-500">{school.ciudad}</p>
-          )}
+      <main className="flex-1 w-full max-w-lg mx-auto px-4 pt-5 pb-6 space-y-5">
+        {/* Encabezado abierto flotante sobre el fondo claro (sin barra ni franja sólida) */}
+        <header className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#D97706] text-white text-[11px] font-bold tracking-wide shadow-xs">
+              <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{effectiveGestion}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={onOpenAdminAccess}
+              className="inline-flex items-center gap-1.5 min-h-[32px] px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-[#0F294A] transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Admin Master</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3.5">
+            <SchoolCrest
+              src={school.escudo}
+              name={school.nombre}
+              size="md"
+              className="h-14 w-14 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70"
+            />
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#0F294A] leading-snug line-clamp-2">
+                {school.nombre}
+              </h1>
+              {school.ciudad && (
+                <p className="mt-0.5 text-xs font-medium text-slate-500 truncate">
+                  {school.ciudad}
+                </p>
+              )}
+            </div>
+          </div>
         </header>
 
-        {/* 2. Espacio Publicitario 1 (Banner Superior) */}
-        <PromoCard adConfig={adConfig} variant="featured" slot="top" />
+        {/* 1. Banner Superior asimétrico (angosto, alineado a la izquierda) */}
+        <PromoCard school={school} variant="featured" slot="top" />
 
-        {/* 3. Cuadrícula 2x2 de 4 botones grandes y coloridos */}
-        <section className="grid grid-cols-2 gap-3" aria-label="Menú principal del colegio">
+        {/* 2. Botones estilizados: compactos verticalmente y más largos horizontalmente */}
+        <section className="space-y-2.5" aria-label="Menú principal del colegio">
+          {/* Licencias - Verde esmeralda #107C55 */}
           <button
             type="button"
             onClick={() => onChangeSubPage('licencias')}
-            className="min-h-[144px] rounded-2xl bg-gradient-to-br from-[#EA580C] to-[#F97316] hover:brightness-105 text-white p-4 text-left flex flex-col justify-between shadow-lg shadow-orange-600/20 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            className="w-full min-h-[54px] px-4 py-2.5 rounded-2xl bg-[#107C55] hover:bg-[#0D6A48] text-white flex items-center gap-3 text-left shadow-sm shadow-emerald-950/15 transition-all duration-150 active:scale-[0.99] cursor-pointer"
           >
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center">
-              <FileText className="h-7 w-7 text-white" aria-hidden="true" />
+            <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <FileText className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
-            <div>
-              <span className="block font-display text-base font-extrabold leading-tight">
+            <div className="min-w-0 flex-1">
+              <span className="block font-display text-sm sm:text-[15px] font-extrabold leading-tight">
                 Licencias
               </span>
-              <span className="mt-0.5 block text-[11px] font-medium text-orange-50/95">
-                Solicitud inmediata
+              <span className="block text-[11px] font-medium text-emerald-50/90 truncate">
+                Solicitud inmediata de permiso
               </span>
             </div>
+            <ChevronRight className="h-4 w-4 text-white/80 shrink-0" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => onChangeSubPage('asistencia')}
-            className="min-h-[144px] rounded-2xl bg-gradient-to-br from-[#059669] to-[#10B981] hover:brightness-105 text-white p-4 text-left flex flex-col justify-between shadow-lg shadow-emerald-600/20 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
-          >
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center">
-              <QrCode className="h-7 w-7 text-white" aria-hidden="true" />
-            </div>
-            <div>
-              <span className="block font-display text-base font-extrabold leading-tight">
-                Asistencia QR
+          {/* Asistencia QR - Inactivo por defecto hasta activación individual por colegio en Admin Master */}
+          {qrEnabled ? (
+            <button
+              type="button"
+              onClick={() => onChangeSubPage('asistencia')}
+              className="w-full min-h-[54px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#0F766E] to-[#107C55] hover:brightness-105 text-white flex items-center gap-3 text-left shadow-sm shadow-emerald-950/15 transition-all duration-150 active:scale-[0.99] cursor-pointer"
+            >
+              <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <QrCode className="h-5 w-5 text-white" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block font-display text-sm sm:text-[15px] font-extrabold leading-tight">
+                  Asistencia QR
+                </span>
+                <span className="block text-[11px] font-medium text-emerald-50/90 truncate">
+                  Registro de reunión de padres
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-white/80 shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="w-full min-h-[54px] px-4 py-2.5 rounded-2xl bg-slate-200/80 border border-slate-300/80 text-slate-500 opacity-65 flex items-center gap-3 text-left cursor-not-allowed select-none"
+            >
+              <div className="h-9 w-9 rounded-xl bg-slate-300/75 flex items-center justify-center shrink-0">
+                <Lock className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block font-display text-sm sm:text-[15px] font-bold leading-tight text-slate-600">
+                  Asistencia QR
+                </span>
+                <span className="block text-[11px] font-medium text-slate-500 truncate">
+                  Registro de reunión de padres
+                </span>
+              </div>
+              <span className="shrink-0 text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-300 text-slate-600 whitespace-nowrap">
+                Inactivo
               </span>
-              <span className="mt-0.5 block text-[11px] font-medium text-emerald-50/95">
-                Registro de reunión
-              </span>
-            </div>
-          </button>
+            </button>
+          )}
 
+          {/* Comunicación Dirección - Azul marino profundo #0F294A */}
           <button
             type="button"
             onClick={() => onChangeSubPage('direccion')}
-            className="min-h-[144px] rounded-2xl bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] hover:brightness-105 text-white p-4 text-left flex flex-col justify-between shadow-lg shadow-blue-700/20 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            className="w-full min-h-[54px] px-4 py-2.5 rounded-2xl bg-[#0F294A] hover:bg-[#173A66] text-white flex items-center gap-3 text-left shadow-sm shadow-slate-900/15 transition-all duration-150 active:scale-[0.99] cursor-pointer"
           >
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center">
-              <Building2 className="h-7 w-7 text-white" aria-hidden="true" />
+            <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <Building2 className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
-            <div>
-              <span className="block font-display text-[15px] font-extrabold leading-tight">
+            <div className="min-w-0 flex-1">
+              <span className="block font-display text-sm sm:text-[15px] font-extrabold leading-tight">
                 Comunicación Dirección
               </span>
-              <span className="mt-0.5 block text-[11px] font-medium text-blue-50/95">
-                Avisos oficiales
+              <span className="block text-[11px] font-medium text-slate-200 truncate">
+                Avisos y circulares oficiales
               </span>
             </div>
+            <ChevronRight className="h-4 w-4 text-white/80 shrink-0" aria-hidden="true" />
           </button>
 
+          {/* Comunicación Junta Escolar - Ámbar/Dorado #D97706 */}
           <button
             type="button"
             onClick={() => onChangeSubPage('junta')}
-            className="min-h-[144px] rounded-2xl bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] hover:brightness-105 text-white p-4 text-left flex flex-col justify-between shadow-lg shadow-purple-700/20 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            className="w-full min-h-[54px] px-4 py-2.5 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-white flex items-center gap-3 text-left shadow-sm shadow-amber-950/15 transition-all duration-150 active:scale-[0.99] cursor-pointer"
           >
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center">
-              <Users className="h-7 w-7 text-white" aria-hidden="true" />
+            <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <Users className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
-            <div>
-              <span className="block font-display text-[15px] font-extrabold leading-tight">
+            <div className="min-w-0 flex-1">
+              <span className="block font-display text-sm sm:text-[15px] font-extrabold leading-tight">
                 Comunicación Junta Escolar
               </span>
-              <span className="mt-0.5 block text-[11px] font-medium text-indigo-50/95">
-                Avisos de padres
+              <span className="block text-[11px] font-medium text-amber-50/95 truncate">
+                Avisos de representantes
               </span>
             </div>
+            <ChevronRight className="h-4 w-4 text-white/80 shrink-0" aria-hidden="true" />
           </button>
         </section>
 
-        {/* 4. Espacio Publicitario 2 (Banner Inferior) */}
-        <PromoCard adConfig={adConfig} variant="featured" slot="bottom" />
+        {/* 3. Banner Inferior asimétrico (más ancho que el superior, alineado a la derecha) */}
+        <PromoCard school={school} variant="featured" slot="bottom" />
       </main>
 
-      <footer className="mt-auto border-t border-slate-200/70 bg-white/70">
-        <div className="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between gap-3 text-xs font-medium text-slate-500">
-          <div className="flex items-center gap-3">
-            <span>Mi Colegio Digital</span>
-            <PWAInstallButton variant="footer" />
+      <footer className="mt-auto">
+        <div className="max-w-lg mx-auto px-4 py-4 flex items-center justify-between gap-3 text-xs font-medium text-slate-400">
+          <div className="flex items-center gap-2">
+            <img
+              src="/logo-colegio-digital.png"
+              alt="Mi Colegio Digital"
+              className="h-5 w-5 rounded-md object-cover shadow-xs"
+            />
+            <span className="font-semibold text-[#0F294A]/70">Mi Colegio Digital</span>
           </div>
-          <button
-            type="button"
-            onClick={onOpenAdminAccess}
-            className="inline-flex items-center gap-1.5 min-h-[36px] text-slate-500 hover:text-indigo-700 transition-colors cursor-pointer"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Admin Master</span>
-          </button>
+          <PWAInstallButton variant="footer" />
         </div>
       </footer>
     </div>

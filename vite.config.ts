@@ -12,14 +12,14 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['logo-colegio-digital.png', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
           name: 'Mi Colegio Digital',
           short_name: 'Mi Colegio',
           description: 'Comunicados oficiales, solicitudes de licencia y control de asistencia QR para colegios.',
-          theme_color: '#1D4ED8',
-          background_color: '#F5F7FA',
+          theme_color: '#0F294A',
+          background_color: '#F8FAFC',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',

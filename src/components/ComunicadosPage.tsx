@@ -20,6 +20,7 @@ import { ImageLightbox } from './ImageLightbox';
 interface ComunicadosPageProps {
   school: Colegio;
   issuer: NoticeIssuer;
+  gestion?: string;
   onBack: () => void;
   onOpenPublish: () => void;
 }
@@ -64,14 +65,14 @@ const NoticeCard: React.FC<NoticeCardProps> = ({
   return (
     <article
       className={`rounded-2xl bg-white shadow-sm border border-slate-200/80 border-l-[5px] overflow-hidden ${
-        isDireccion ? 'border-l-blue-600' : 'border-l-purple-600'
+        isDireccion ? 'border-l-[#0F294A]' : 'border-l-[#D97706]'
       }`}
     >
       <div className="p-4">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold ${
-              isDireccion ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'
+              isDireccion ? 'bg-[#0F294A] text-white' : 'bg-[#D97706] text-white'
             }`}
           >
             {isDireccion ? (
@@ -139,6 +140,7 @@ const NoticeCard: React.FC<NoticeCardProps> = ({
 export const ComunicadosPage: React.FC<ComunicadosPageProps> = ({
   school,
   issuer,
+  gestion,
   onBack,
   onOpenPublish,
 }) => {
@@ -199,14 +201,12 @@ export const ComunicadosPage: React.FC<ComunicadosPageProps> = ({
 
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-5 space-y-4">
         <section
-          className={`rounded-3xl p-5 text-white shadow-md ${
-            isDireccion
-              ? 'bg-gradient-to-br from-blue-700 to-blue-600 shadow-blue-700/20'
-              : 'bg-gradient-to-br from-indigo-600 to-purple-600 shadow-purple-700/20'
+          className={`rounded-2xl p-5 text-white shadow-md ${
+            isDireccion ? 'bg-[#0F294A]' : 'bg-[#D97706]'
           }`}
         >
           <div className="flex items-center gap-3.5">
-            <div className="h-12 w-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+            <div className="h-12 w-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
               {isDireccion ? (
                 <Building2 className="h-6 w-6" aria-hidden="true" />
               ) : (
@@ -218,7 +218,7 @@ export const ComunicadosPage: React.FC<ComunicadosPageProps> = ({
                 {isDireccion ? 'Comunicación Dirección' : 'Comunicación Junta Escolar'}
               </h1>
               <p className="text-xs font-medium text-white/85 truncate">
-                {school.nombre}
+                {school.nombre} {gestion ? `· ${gestion}` : ''}
               </p>
             </div>
           </div>
@@ -226,10 +226,10 @@ export const ComunicadosPage: React.FC<ComunicadosPageProps> = ({
           <button
             type="button"
             onClick={onOpenPublish}
-            className="mt-4 w-full min-h-[46px] rounded-xl bg-white text-slate-900 text-sm font-bold shadow-sm hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="mt-4 w-full min-h-[46px] rounded-xl bg-white text-[#0F294A] text-sm font-bold shadow-sm hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <KeyRound
-              className={`h-4 w-4 ${isDireccion ? 'text-blue-700' : 'text-purple-700'}`}
+              className={`h-4 w-4 ${isDireccion ? 'text-[#0F294A]' : 'text-[#D97706]'}`}
               aria-hidden="true"
             />
             <span>Publicar Comunicado (PIN)</span>
